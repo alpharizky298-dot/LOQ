@@ -21,7 +21,7 @@ impl Parser{
  fn peek(&self)->&Token{&self.tokens[self.current.min(self.tokens.len()-1)]}
  fn prev(&self)->&Token{&self.tokens[self.current-1]}
  fn consume(&mut self,k:TokenKind,msg:&str)->Option<Token>{if self.check(k){Some(self.advance().clone())}else{self.error(msg);None}}
- fn error(&mut self,msg:&str){let t=self.peek();self.errors.push(ParseError{message:msg.into(),line:t.line,column:t.column})}
+ fn error(&mut self,msg:&str){let line=self.peek().line;let column=self.peek().column;self.errors.push(ParseError{message:msg.into(),line,column})}
  fn sync(&mut self){if !self.check(TokenKind::Eof){self.advance();}while !self.check(TokenKind::Eof){if self.prev().kind==TokenKind::Semicolon{return}if matches!(self.peek().kind,TokenKind::Let|TokenKind::Const){return}self.advance();}}
 }
 #[cfg(test)]mod tests{use super::*;use crate::lexer::Lexer;#[test]fn precedence(){let(t,e)=Lexer::new("let answer=1+2*3;").tokenize();assert!(e.is_empty());let(p,e)=Parser::new(t).parse();assert!(e.is_empty());let Stmt::Variable{name,initializer:Some(Expr::Binary{operator,right,..}),..}=&p.statements[0]else{panic!("expected variable")};assert_eq!(name,"answer");assert_eq!(operator,"+");assert!(matches!(right.as_ref(),Expr::Binary{operator,..}if operator=="*"));}#[test]fn missing_semicolon(){let(t,_)=Lexer::new("let x=4").tokenize();let(_,e)=Parser::new(t).parse();assert!(!e.is_empty());}}
