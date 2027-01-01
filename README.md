@@ -1,20 +1,24 @@
 # LOQ
 
 **LOQ** is an open-source, general-purpose programming language with modern,
-readable syntax and a planned hybrid execution architecture.
+readable syntax and a hybrid execution architecture under active development.
 
-The long-term design combines an interpreter and virtual machine with compiler
-backends, with portability and developer experience as core goals.
+The design starts with a portable language front end and is intended to grow
+toward an interpreter, bytecode virtual machine, and optional native/WebAssembly
+compiler backends.
 
-> **Status:** Pre-alpha. The lexer prototype is implemented; parser, runtime,
-> bytecode VM, and compiler backends are planned.
+> **Status:** Pre-alpha. The lexer and first recursive-descent parser are
+> implemented. Runtime execution and code generation are not implemented yet.
 
 ## Current capabilities
 
 - Tokenizes identifiers, keywords, numeric and string literals.
 - Recognizes operators, punctuation, and line comments.
-- Reports lexical errors with line and column locations.
-- Provides a `loq tokenize` command-line tool.
+- Reports lexical and syntax errors with line and column locations.
+- Builds a typed abstract syntax tree (AST).
+- Parses variable declarations, functions, return statements, blocks,
+  conditionals, while loops, calls, assignments, and precedence-aware expressions.
+- Provides `loq tokenize` and `loq parse` command-line tools.
 
 ## Quick start
 
@@ -23,6 +27,7 @@ Requires Python 3.10 or newer.
 ```bash
 python -m pip install -e ".[dev]"
 loq tokenize examples/hello.loq
+loq parse examples/hello.loq
 ```
 
 Run the test suite:
@@ -37,7 +42,7 @@ python -m pytest
 LOQ/
 ├── docs/              # Language documentation
 ├── examples/          # Example LOQ programs
-├── src/loq/           # Python reference tooling
+├── src/loq/           # Lexer, parser, AST, and CLI
 ├── tests/             # Automated tests
 ├── SPEC.md            # Draft language specification
 └── pyproject.toml     # Packaging and tooling configuration
@@ -45,8 +50,8 @@ LOQ/
 
 ## Roadmap
 
-1. Lexer and diagnostics
-2. Parser and abstract syntax tree
+1. Lexer and diagnostics — implemented
+2. Parser and abstract syntax tree — initial implementation
 3. Tree-walk interpreter and lexical scopes
 4. Bytecode format and virtual machine
 5. Standard library and package tooling
