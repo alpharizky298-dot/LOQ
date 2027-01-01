@@ -1,0 +1,28 @@
+use crate::token::{Token, TokenKind, TokenValue};
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LexError { pub message: String, pub line: usize, pub column: usize }
+impl std::fmt::Display for LexError { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}:{}: {}", self.line, self.column, self.message) } }
+
+pub struct Lexer { chars: Vec<char>, current: usize, line: usize, column: usize, start: usize, start_line: usize, start_column: usize, tokens: Vec<Token>, errors: Vec<LexError> }
+impl Lexer {
+ pub fn new(source: &str) -> Self { Self { chars: source.chars().collect(), current: 0, line: 1, column: 1, start: 0, start_line: 1, start_column: 1, tokens: Vec::new(), errors: Vec::new() } }
+ pub fn tokenize(mut self) -> (Vec<Token>, Vec<LexError>) { while !self.end() { self.start=self.current; self.start_line=self.line; self.start_column=self.column; self.scan(); } self.tokens.push(Token::new(TokenKind::Eof,String::new(),None,self.line,self.column)); (self.tokens,self.errors) }
+ fn end(&self)->bool { self.current>=self.chars.len() }
+ fn peek(&self)->char { self.chars.get(self.current).copied().unwrap_or('\0') }
+ fn peek2(&self)->char { self.chars.get(self.current+1).copied().unwrap_or('\0') }
+ fn advance(&mut self)->char { let c=self.chars[self.current]; self.current+=1; if c=='\n' {self.line+=1;self.column=1;} else {self.column+=1;} c }
+ fn eat(&mut self,c:char)->bool { if self.end()||self.peek()!=c {false} else {self.advance();true} }
+ fn text(&self)->String { self.chars[self.start..self.current].iter().collect() }
+ fn add(&mut self,k:TokenKind,v:Option<TokenValue>) { self.tokens.push(Token::new(k,self.text(),v,self.start_line,self.start_column)); }
+ fn error(&mut self,m:impl Into<String>) { self.errors.push(LexError{message:m.into(),line:self.start_line,column:self.start_column}); }
+ fn scan(&mut self) { let c=self.advance(); match c {
+ ' '| '\r'|'\t'|'\n'=>{}, '/' if self.peek()=='/' => while self.peek()!='\n'&&!self.end(){self.advance();},
+ '"'=>self.string(), c if c.is_ascii_digit()=>self.number(), c if c=='_'||c.is_ascii_alphabetic()=>self.ident(),
+ '+' if self.eat('=')=>self.add(TokenKind::PlusAssign,None), '-' if self.eat('=')=>self.add(TokenKind::MinusAssign,None), '-' if self.eat('>')=>self.add(TokenKind::Arrow,None),
+ '=' if self.eat('=')=>self.add(TokenKind::Equal,None), '!' if self.eat('=')=>self.add(TokenKind::NotEqual,None), '<' if self.eat('=')=>self.add(TokenKind::LessEqual,None), '>' if self.eat('=')=>self.add(TokenKind::GreaterEqual,None), '&' if self.eat('&')=>self.add(TokenKind::And,None), '|' if self.eat('|')=>self.add(TokenKind::Or,None),
+ '+'=>self.add(TokenKind::Plus,None), '-'=>self.add(TokenKind::Minus,None), '*'=>self.add(TokenKind::Star,None), '/'=>self.add(TokenKind::Slash,None), '%'=>self.add(TokenKind::Percent,None), '='=>self.add(TokenKind::Assign,None), '<'=>self.add(TokenKind::Less,None), '>'=>self.add(TokenKind::Greater,None), '!'=>self.add(TokenKind::Bang,None), '('=>self.add(TokenKind::LeftParen,None), ')'=>self.add(TokenKind::RightParen,None), '{'=>self.add(TokenKind::LeftBrace,None), '}'=>self.add(TokenKind::RightBrace,None), '['=>self.add(TokenKind::LeftBracket,None), ']'=>self.add(TokenKind::RightBracket,None), ','=>self.add(TokenKind::Comma,None), ':'=>self.add(TokenKind::Colon,None), ';'=>self.add(TokenKind::Semicolon,None), '.'=>self.add(TokenKind::Dot,None), x=>self.error(format!("unexpected character {x:?}")) } }
+ fn ident(&mut self) { while self.peek()=='_'||self.peek().is_ascii_alphanumeric(){self.advance();} let s=self.text(); let (k,v)=match s.as_str(){"let"=>(TokenKind::Let,None),"const"=>(TokenKind::Const,None),"fn"=>(TokenKind::Fn,None),"return"=>(TokenKind::Return,None),"if"=>(TokenKind::If,None),"else"=>(TokenKind::Else,None),"while"=>(TokenKind::While,None),"true"=>(TokenKind::True,Some(TokenValue::Boolean(true))),"false"=>(TokenKind::False,Some(TokenValue::Boolean(false))),"null"=>(TokenKind::Null,Some(TokenValue::Null)),_=>(TokenKind::Identifier,Some(TokenValue::Identifier(s)))};self.add(k,v); }
+ fn number(&mut self) { while self.peek().is_ascii_digit(){self.advance();} let float=self.peek()=='.'&&self.peek2().is_ascii_digit(); if float {self.advance();while self.peek().is_ascii_digit(){self.advance();}} let s=self.text(); let v=if float{s.parse::<f64>().ok().map(TokenValue::Float)}else{match s.parse::<i64>(){Ok(n)=>Some(TokenValue::Integer(n)),Err(_)=>{self.error("integer literal exceeds i64 range");None}}};self.add(if float{TokenKind::Float}else{TokenKind::Integer},v); }
+ fn string(&mut self) { let mut out=String::new(); while !self.end()&&self.peek()!='"' { let c=self.advance(); if c=='\n'{self.error("unterminated string");return;} if c=='\\' {if self.end(){self.error("unterminated escape");return;} let e=self.advance(); match e{'n'=>out.push('\n'),'r'=>out.push('\r'),'t'=>out.push('\t'),'"'=>out.push('"'),'\\'=>out.push('\\'),x=>{self.error(format!("unknown escape \\{x}"));out.push(x)}}}else{out.push(c)} } if self.end(){self.error("unterminated string");return;}self.advance();self.add(TokenKind::String,Some(TokenValue::String(out))); }
+}
+#[cfg(test)] mod tests { use super::*; #[test] fn tokenizes_values(){let(t,e)=Lexer::new("let x = 12 + 3.5;").tokenize();assert!(e.is_empty());assert_eq!(t[0].kind,TokenKind::Let);assert_eq!(t[3].value,Some(TokenValue::Integer(12)));assert_eq!(t[5].value,Some(TokenValue::Float(3.5)));} #[test] fn handles_strings_and_comments(){let(t,e)=Lexer::new("print(\"a\\nb\"); // comment").tokenize();assert!(e.is_empty());assert_eq!(t[2].value,Some(TokenValue::String("a\nb".into())));} #[test] fn locates_bad_chars(){let(_,e)=Lexer::new("@").tokenize();assert_eq!((e[0].line,e[0].column),(1,1));} }
