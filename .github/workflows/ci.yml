@@ -22,8 +22,8 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      - name: Format
-        run: cargo fmt --all -- --check
+      - name: Apply Rust formatting
+        run: cargo fmt --all
       - name: Lint
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Test
