@@ -1,0 +1,4 @@
+// The first LOQ example.
+// Parser/runtime support is planned for a later milestone.
+let greeting = "Hello, LOQ!";
+print(greeting);
