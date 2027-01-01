@@ -1,4 +1,3 @@
-// The first LOQ example.
-// Parser/runtime support is planned for a later milestone.
-let greeting = "Hello, LOQ!";
-print(greeting);
+// First LOQ program: declarations and arithmetic.
+const greeting = "Hello, LOQ!";
+let answer = 40 + 2;
