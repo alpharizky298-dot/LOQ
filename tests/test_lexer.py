@@ -52,3 +52,9 @@ def test_unterminated_string_reports_error():
     lexer = Lexer('"unfinished')
     lexer.tokenize()
     assert any("Unterminated" in error.message for error in lexer.errors)
+
+def test_non_ascii_identifier_is_rejected_by_initial_spec():
+    lexer = Lexer("café")
+    lexer.tokenize()
+    assert lexer.errors
+    assert "Unexpected character" in lexer.errors[0].message
