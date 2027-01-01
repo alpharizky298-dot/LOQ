@@ -1,37 +1,15 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.mypy_cache/
-.pyright/
-.ruff_cache/
-.coverage
-htmlcov/
-
-# Environments and packaging
-.venv/
-venv/
-env/
-build/
-dist/
-*.egg-info/
-
-# Editors and operating systems
+/target/
+**/*.rs.bk
+*.loqcache
+*.loqbytecode
+*.loqbuild/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 *.swp
 *.swo
-
-# Local configuration and logs
 .env
 .env.*
 !.env.example
 *.log
-
-# LOQ generated artifacts
-*.loqcache
-*.loqbytecode
-*.loqbuild/
