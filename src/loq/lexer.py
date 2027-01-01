@@ -131,7 +131,7 @@ class Lexer:
         if char.isdigit():
             self._number()
             return
-        if char.isalpha() or char == "_":
+        if self._is_identifier_start(char):
             self._identifier()
             return
 
@@ -145,8 +145,16 @@ class Lexer:
             return
         self._error(f"Unexpected character {char!r}")
 
+    @staticmethod
+    def _is_identifier_start(char: str) -> bool:
+        return char == "_" or "a" <= char <= "z" or "A" <= char <= "Z"
+
+    @classmethod
+    def _is_identifier_part(cls, char: str) -> bool:
+        return cls._is_identifier_start(char) or "0" <= char <= "9"
+
     def _identifier(self) -> None:
-        while self._peek().isalnum() or self._peek() == "_":
+        while self._is_identifier_part(self._peek()):
             self._advance()
         text = self.source[self.start:self.current]
         self._add(KEYWORDS.get(text, TokenKind.IDENTIFIER), text)
