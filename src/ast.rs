@@ -1,0 +1,4 @@
+use crate::token::TokenValue;
+#[derive(Debug,Clone,PartialEq)] pub enum Expr { Literal(TokenValue), Identifier(String), Unary{operator:String,right:Box<Expr>}, Binary{left:Box<Expr>,operator:String,right:Box<Expr>}, Grouping(Box<Expr>) }
+#[derive(Debug,Clone,PartialEq)] pub enum Stmt { Variable{name:String,mutable:bool,initializer:Option<Expr>}, Expression(Expr) }
+#[derive(Debug,Clone,PartialEq,Default)] pub struct Program { pub statements:Vec<Stmt> }
