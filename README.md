@@ -1,74 +1,68 @@
 # LOQ
 
-**LOQ** is an open-source, general-purpose programming language with modern,
-readable syntax and a hybrid execution architecture under active development.
+**LOQ** is an open-source, general-purpose programming language with modern syntax and a hybrid execution architecture. Its compiler and language tooling are implemented in **Rust**. The long-term runtime combines a portable bytecode VM with optional native and WebAssembly backends.
 
-The design starts with a portable language front end and is intended to grow
-toward an interpreter, bytecode virtual machine, and optional native/WebAssembly
-compiler backends.
+> **Status:** Pre-alpha. Rust lexer, token model, initial AST, and parser for declarations and expressions are implemented. Runtime execution is next.
 
-> **Status:** Pre-alpha. The lexer and first recursive-descent parser are
-> implemented. Runtime execution and code generation are not implemented yet.
+## Why Rust?
+
+- Native performance without requiring a garbage-collected host runtime.
+- Ownership and borrowing provide memory safety without a garbage collector.
+- Zero-cost abstractions and predictable resource management.
+- Cross-platform compilation and WebAssembly support.
+- Core crate currently has no third-party runtime dependencies.
+
+Rust does not guarantee lower memory use for every workload; LOQ will be benchmarked as implementation matures.
 
 ## Current capabilities
 
-- Tokenizes identifiers, keywords, numeric and string literals.
-- Recognizes operators, punctuation, and line comments.
-- Reports lexical and syntax errors with line and column locations.
-- Builds a typed abstract syntax tree (AST).
-- Parses variable declarations, functions, return statements, blocks,
-  conditionals, while loops, calls, assignments, and precedence-aware expressions.
-- Provides `loq tokenize` and `loq parse` command-line tools.
+- Tokenizes identifiers, keywords, numeric/string literals, and operators.
+- Handles line comments and common string escapes.
+- Reports lexical and syntax errors with source locations.
+- Parses `let` and `const` declarations and arithmetic/comparison expressions.
+- Provides `loq tokenize` and `loq parse` commands.
 
-## Quick start
+## Build from source
 
-Requires Python 3.10 or newer.
+Install stable Rust, then run:
 
 ```bash
-python -m pip install -e ".[dev]"
-loq tokenize examples/hello.loq
-loq parse examples/hello.loq
+cargo build --release
+cargo test
+cargo run -- tokenize examples/hello.loq
+cargo run -- parse examples/hello.loq
 ```
 
-Run the test suite:
+Release builds enable thin LTO, a single codegen unit, and symbol stripping.
 
-```bash
-python -m pytest
-```
-
-## Project layout
+## Architecture
 
 ```text
-LOQ/
-├── docs/              # Language documentation
-├── examples/          # Example LOQ programs
-├── src/loq/           # Lexer, parser, AST, and CLI
-├── tests/             # Automated tests
-├── SPEC.md            # Draft language specification
-└── pyproject.toml     # Packaging and tooling configuration
+LOQ source -> Lexer -> Parser -> AST -> Semantic analysis
+                                      -> Intermediate representation
+                                           /             \\
+                                      Bytecode VM     Native/WASM
 ```
 
 ## Roadmap
 
-1. Lexer and diagnostics — implemented
-2. Parser and abstract syntax tree — initial implementation
-3. Tree-walk interpreter and lexical scopes
-4. Bytecode format and virtual machine
-5. Standard library and package tooling
-6. Native and WebAssembly compiler backends
+1. Rust compiler foundation — in progress
+2. Complete parser and diagnostics
+3. Semantic analysis and type system
+4. Tree-walk reference interpreter
+5. Bytecode format and virtual machine
+6. Standard library and package manager
+7. Native and WebAssembly backends
+8. Formatter, language server, and debugger
 
-## Design principles
+## Principles
 
-- **Clarity:** predictable syntax and useful diagnostics.
-- **Portability:** a language core independent of a single host platform.
-- **Pragmatism:** implement and test each milestone before expanding scope.
-- **Transparency:** document implemented features separately from planned ones.
-
-## Contributing
-
-LOQ is in an early design and implementation phase. Issues and focused pull
-requests are welcome. Please include tests for behavior changes.
+- **Memory-aware:** explicit ownership and measurable allocation behavior.
+- **Portable:** major desktop platforms and WebAssembly.
+- **Predictable:** clear semantics and stable language evolution.
+- **Tested:** features ship with automated tests.
+- **Open:** transparent design and contribution process.
 
 ## License
 
-LOQ is distributed under the MIT License. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
