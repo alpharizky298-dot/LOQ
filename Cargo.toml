@@ -1,0 +1,25 @@
+[package]
+name = "loq"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+description = "LOQ — an open-source general-purpose programming language"
+license = "MIT"
+repository = "https://github.com/alpharizky298-dot/LOQ"
+readme = "README.md"
+keywords = ["programming-language", "compiler", "virtual-machine"]
+categories = ["compilers"]
+
+[lib]
+name = "loq"
+path = "src/lib.rs"
+
+[[bin]]
+name = "loq"
+path = "src/main.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
