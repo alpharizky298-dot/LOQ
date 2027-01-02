@@ -1,0 +1,4 @@
+// Mutable bindings can be reassigned; constants cannot.
+let counter = 1;
+counter = counter + 1;
+counter;
