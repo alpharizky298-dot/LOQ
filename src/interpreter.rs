@@ -38,6 +38,7 @@ impl std::fmt::Display for RuntimeError {
 #[derive(Debug, Clone)]
 struct Binding {
     value: Value,
+    mutable: bool,
 }
 
 /// Small tree-walk runtime used as LOQ's semantic reference implementation.
@@ -64,7 +65,7 @@ impl Interpreter {
                         Some(expr) => self.evaluate(expr)?,
                         None => Value::Null,
                     };
-                    self.globals.insert(name.clone(), Binding { value });
+                    self.globals.insert(name.clone(), Binding { value, mutable });
                 }
                 Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
             }
@@ -72,7 +73,7 @@ impl Interpreter {
         Ok(output)
     }
 
-    fn evaluate(&self, expr: &Expr) -> Result<Value, RuntimeError> {
+    fn evaluate(&mut self, expr: &Expr) -> Result<Value, RuntimeError> {
         match expr {
             Expr::Literal(value) => Ok(match value {
                 TokenValue::Integer(v) => Value::Integer(*v),
@@ -84,6 +85,16 @@ impl Interpreter {
             }),
             Expr::Identifier(name) => self.globals.get(name).map(|b| b.value.clone())
                 .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") }),
+            Expr::Assign { name, value } => {
+                let next = self.evaluate(value)?;
+                let binding = self.globals.get_mut(name)
+                    .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") })?;
+                if !binding.mutable {
+                    return Err(RuntimeError { message: format!("cannot assign to immutable binding '{name}'") });
+                }
+                binding.value = next.clone();
+                Ok(next)
+            },
             Expr::Grouping(inner) => self.evaluate(inner),
             Expr::Unary { operator, right } => {
                 let value = self.evaluate(right)?;
@@ -204,6 +215,22 @@ mod tests {
     #[test]
     fn reports_division_by_zero() {
         assert!(run("1 / 0;").unwrap_err().message.contains("division by zero"));
+    }
+
+    #[test]
+    fn assigns_mutable_variables() {
+        assert_eq!(run("let count = 1; count = count + 1; count;").unwrap(),
+            vec![Value::Integer(2), Value::Integer(2)]);
+    }
+
+    #[test]
+    fn rejects_assignment_to_const() {
+        assert!(run("const fixed = 1; fixed = 2;").unwrap_err().message.contains("immutable binding"));
+    }
+
+    #[test]
+    fn rejects_assignment_to_undefined_variable() {
+        assert!(run("missing = 2;").unwrap_err().message.contains("undefined variable"));
     }
 
     #[test]
