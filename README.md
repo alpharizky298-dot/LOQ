@@ -1,79 +1,154 @@
+<!-- LOQ / project overview -->
+
+<div align="center">
+
 # LOQ
 
-**LOQ** is an open-source, general-purpose programming language with modern syntax and a hybrid execution architecture. Compiler and language tooling are implemented in **Rust**. The long-term runtime combines a portable bytecode VM with optional native and WebAssembly backends.
+**A language taking shape.**
 
-> **Status:** Pre-alpha. The Rust lexer, parser, AST, and first tree-walk reference interpreter are implemented. Bytecode and VM development comes next.
+A general-purpose programming language built in Rust, designed around a small, explicit core and a hybrid execution model.
 
-## Why Rust?
+[![CI](https://github.com/alpharizky298-dot/LOQ/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alpharizky298-dot/LOQ/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8b9cf7.svg)](LICENSE)
+[![Rust 1.85+](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org/)
 
-- Native performance without requiring a garbage-collected host runtime.
-- Memory safety through ownership and borrowing.
-- Predictable resource management and cross-platform tooling.
-- A compact core with no third-party runtime dependencies.
+</div>
 
-Rust does not guarantee lower memory use for every workload; LOQ will be benchmarked as implementation matures.
+---
 
-## Current capabilities
+> **Development status — pre-alpha**
+>
+> LOQ currently has a working lexer, parser, AST, and tree-walk reference interpreter. Its syntax and runtime behavior are still evolving. It is an experimental project, not yet suitable for production use.
 
-- Tokenizes identifiers, keywords, numeric/string literals, and operators.
-- Handles line comments and common string escapes.
-- Reports lexical and syntax errors with source locations.
-- Parses `let` and `const` declarations and arithmetic/comparison expressions.
-- Executes integer, floating-point, boolean, string, and null expressions.
-- Supports variable lookup, mutable `let` bindings, immutable `const` bindings, assignment expressions, unary operators, comparisons, arithmetic, and short-circuit boolean logic (`&&`, `||`).
-- Detects undefined/duplicate variables, division by zero, and integer overflow.
-- Provides `loq tokenize`, `loq parse`, and `loq run` commands.
+## Direction
 
-## Quick start
+LOQ is being developed as a language first, not as a syntax skin over another runtime.
 
-Install stable Rust, then run:
+The implementation is written in **Rust**. The intended execution architecture is hybrid:
 
-```bash
-cargo build --release
-cargo test
-cargo run -- run examples/hello.loq
-```
+- **Reference interpreter** — a straightforward implementation used to establish and test language semantics.
+- **Bytecode virtual machine** — the planned portable execution target.
+- **Native and WebAssembly backends** — planned compilation targets built on the same language foundation.
 
-Example:
+The goal is to keep the language specification independent from any single execution engine. Performance decisions will be measured as the implementation matures.
+
+## A first look
+
+A small program using the syntax supported today:
 
 ```loq
 const language = "LOQ";
+
 let answer = 6 * 7;
-language + " says hello";
+answer = answer + 1;
+
+language + " / " + answer;
 answer >= 42;
 ```
 
-Run a source file with `loq run examples/hello.loq`.
+The current interpreter evaluates expression statements and prints their results.
+
+## What works today
+
+| Area | Current state |
+| --- | --- |
+| Lexer | Identifiers, keywords, literals, operators, line comments |
+| Parser | Declarations and expression statements |
+| Values | Integers, floats, booleans, strings, null |
+| Bindings | Mutable `let`, immutable `const`, assignment |
+| Expressions | Arithmetic, comparisons, unary operators |
+| Logic | Boolean `&&` and `||` with short-circuit evaluation |
+| Runtime checks | Undefined names, duplicate declarations, division by zero, integer overflow |
+| CLI | `tokenize`, `parse`, and `run` |
+
+This table describes the implemented subset, not the final language specification.
+
+## Run from source
+
+**Requirements:** Rust 1.85 or newer and Cargo.
+
+```bash
+git clone https://github.com/alpharizky298-dot/LOQ.git
+cd LOQ
+
+cargo build --release
+cargo test
+
+cargo run -- run examples/hello.loq
+```
+
+The CLI accepts a source file for each command:
+
+```bash
+cargo run -- tokenize examples/hello.loq
+cargo run -- parse examples/hello.loq
+cargo run -- run examples/hello.loq
+```
 
 ## Architecture
 
+The current execution path is intentionally simple:
+
 ```text
-LOQ source -> Lexer -> Parser -> AST -> Semantic analysis
-                                      -> Intermediate representation
-                                           /             \\
-                                      Bytecode VM     Native/WASM
+Source file
+    |
+    v
+  Lexer
+    |
+    v
+  Tokens
+    |
+    v
+  Parser
+    |
+    v
+   AST
+    |
+    v
+Reference interpreter
 ```
 
-The tree-walk interpreter is the initial semantic reference. Future execution engines must preserve its language semantics.
+The planned direction adds a semantic layer and an intermediate representation before execution backends:
+
+```text
+                 +--> Bytecode VM
+Source -> Frontend -> Semantic model -> IR
+                 +--> Native backend
+                 +--> WebAssembly backend
+```
+
+The second diagram is a design target; those backends are not implemented yet.
 
 ## Roadmap
 
-1. Rust compiler foundation and reference interpreter — in progress
-2. Complete parser, diagnostics, and semantic analysis
-3. Explicit type system and lexical scopes
-4. Bytecode format and virtual machine
-5. Standard library and package manager
-6. Native and WebAssembly backends
-7. Formatter, language server, and debugger
+- [x] Rust project foundation
+- [x] Lexer, token model, AST, and parser
+- [x] Tree-walk reference interpreter
+- [x] Core values, declarations, assignment, and logical operators
+- [ ] Lexical scopes and control-flow statements
+- [ ] Function declarations and calls
+- [ ] Semantic analysis and a documented type model
+- [ ] Bytecode format and virtual machine
+- [ ] Standard library and package tooling
+- [ ] Native and WebAssembly targets
+- [ ] Formatter, language server, and debugger
 
-## Principles
+Items are milestones, not release-date promises.
 
-- **Memory-aware:** explicit ownership and measurable allocation behavior.
-- **Portable:** major desktop platforms and WebAssembly.
-- **Predictable:** clear semantics and stable language evolution.
-- **Tested:** features ship with automated tests.
-- **Open:** transparent design and contribution process.
+## Project principles
+
+- **Explicit semantics.** Language behavior should be documented and testable.
+- **Small foundations.** Add complexity when the core design can support it.
+- **Portable execution.** Keep the language separate from its runtime targets.
+- **Measured engineering.** Benchmark memory and performance instead of making assumptions.
+- **Open development.** Keep implementation decisions and limitations visible.
+
+## Contributing
+
+LOQ is in an early design and implementation phase. Bug reports, focused issues, and carefully scoped pull requests are welcome.
+
+Before proposing a language feature, check the current [syntax guide](docs/SYNTAX.md) and existing [examples](examples/). For substantial changes, open an issue first so the semantics can be discussed before implementation.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+LOQ is released under the [MIT License](LICENSE).
