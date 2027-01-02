@@ -39,7 +39,18 @@ impl Parser {
         self.consume(TokenKind::Semicolon, "expected ';' after expression")?;
         Some(Stmt::Expression(expression))
     }
-    fn expression(&mut self) -> Option<Expr> { self.logical_or() }
+    fn expression(&mut self) -> Option<Expr> { self.assignment() }
+    fn assignment(&mut self) -> Option<Expr> {
+        let expr = self.logical_or()?;
+        if self.matches(&[TokenKind::Assign]) {
+            let value = self.assignment()?;
+            if let Expr::Identifier(name) = expr {
+                return Some(Expr::Assign { name, value: Box::new(value) });
+            }
+            self.error("invalid assignment target");
+        }
+        Some(expr)
+    }
     fn logical_or(&mut self) -> Option<Expr> {
         let mut expr = self.logical_and()?;
         while self.matches(&[TokenKind::Or]) {
@@ -172,6 +183,13 @@ mod tests {
         let Stmt::Expression(Expr::Logical { operator, right, .. }) = &program.statements[0] else { panic!("expected logical expression"); };
         assert_eq!(operator, "||");
         assert!(matches!(right.as_ref(), Expr::Logical { operator, .. } if operator == "&&"));
+    }
+    #[test]
+    fn assignment_is_right_associative() {
+        let (program, errors) = parse("let a = 0; let b = 0; a = b = 3;");
+        assert!(errors.is_empty());
+        assert!(matches!(&program.statements[2], Stmt::Expression(Expr::Assign { value, .. })
+            if matches!(value.as_ref(), Expr::Assign { .. })));
     }
     #[test]
     fn missing_semicolon() { let (_, errors) = parse("let x=4"); assert!(!errors.is_empty()); }
