@@ -25,8 +25,21 @@ impl Parser {
     fn declaration(&mut self) -> Option<Stmt> {
         if self.matches(&[TokenKind::Let]) { return self.variable(true); }
         if self.matches(&[TokenKind::Const]) { return self.variable(false); }
+        if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
         self.expression_statement()
     }
+    fn block(&mut self) -> Option<Stmt> {
+        let mut statements = Vec::new();
+        while !self.check(TokenKind::RightBrace) && !self.check(TokenKind::Eof) {
+            let before = self.current;
+            if let Some(statement) = self.declaration() { statements.push(statement); }
+            else { self.synchronize(); }
+            if before == self.current && !self.check(TokenKind::Eof) { self.advance(); }
+        }
+        self.consume(TokenKind::RightBrace, "expected '}' after block")?;
+        Some(Stmt::Block(statements))
+    }
+
     fn variable(&mut self, mutable: bool) -> Option<Stmt> {
         let token = self.consume(TokenKind::Identifier, "expected variable name")?;
         let initializer = if self.matches(&[TokenKind::Assign]) { Some(self.expression()?) } else { None };
