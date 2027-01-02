@@ -91,11 +91,12 @@ impl Interpreter {
                 TokenValue::Null => Value::Null,
                 TokenValue::Identifier(v) => return Err(RuntimeError { message: format!("invalid identifier literal '{v}'") }),
             }),
-            Expr::Identifier(name) => self.globals.get(name).map(|b| b.value.clone())
+            Expr::Identifier(name) => self.scopes.iter().rev().find_map(|scope| scope.get(name))
+                .map(|binding| binding.value.clone())
                 .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") }),
             Expr::Assign { name, value } => {
                 let next = self.evaluate(value)?;
-                let binding = self.globals.get_mut(name)
+                let binding = self.scopes.iter_mut().rev().find_map(|scope| scope.get_mut(name))
                     .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") })?;
                 if !binding.mutable {
                     return Err(RuntimeError { message: format!("cannot assign to immutable binding '{name}'") });
