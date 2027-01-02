@@ -1,0 +1,127 @@
+use std::collections::{HashMap, HashSet};
+use crate::ast::{Expr, Program, Stmt};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SemanticError { pub message: String }
+impl std::fmt::Display for SemanticError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "semantic error: {}", self.message) }
+}
+#[derive(Debug, Clone, Copy)]
+struct FunctionInfo { arity: usize }
+
+#[derive(Debug, Default)]
+pub struct Analyzer {
+    scopes: Vec<HashSet<String>>,
+    functions: HashMap<String, FunctionInfo>,
+    in_function: bool,
+    errors: Vec<SemanticError>,
+}
+impl Analyzer {
+    pub fn new() -> Self { Self { scopes: vec![HashSet::new()], ..Self::default() } }
+    pub fn analyze(mut self, program: &Program) -> Vec<SemanticError> {
+        for stmt in &program.statements { self.statement(stmt); }
+        self.errors
+    }
+    fn error(&mut self, message: impl Into<String>) { self.errors.push(SemanticError { message: message.into() }); }
+    fn declare(&mut self, name: &str) {
+        if !self.scopes.last_mut().expect("root scope exists").insert(name.into()) {
+            self.error(format!("'{name}' is already declared in this scope"));
+        }
+    }
+    fn exists(&self, name: &str) -> bool { self.scopes.iter().rev().any(|s| s.contains(name)) }
+    fn statement(&mut self, stmt: &Stmt) {
+        match stmt {
+            Stmt::Variable { name, initializer, .. } => {
+                if let Some(expr) = initializer { self.expression(expr); }
+                self.declare(name);
+            }
+            Stmt::Function { name, parameters, body } => {
+                if self.functions.contains_key(name) { self.error(format!("function '{name}' is already declared")); return; }
+                self.functions.insert(name.clone(), FunctionInfo { arity: parameters.len() });
+                let was_in_function = self.in_function;
+                self.in_function = true;
+                self.scopes.push(HashSet::new());
+                for parameter in parameters { self.declare(parameter); }
+                for statement in body { self.statement(statement); }
+                self.scopes.pop();
+                self.in_function = was_in_function;
+            }
+            Stmt::Return(value) => {
+                if !self.in_function { self.error("'return' is only valid inside a function"); }
+                if let Some(expr) = value { self.expression(expr); }
+            }
+            Stmt::Expression(expr) => self.expression(expr),
+            Stmt::Block(statements) => {
+                self.scopes.push(HashSet::new());
+                for statement in statements { self.statement(statement); }
+                self.scopes.pop();
+            }
+            Stmt::If { condition, then_branch, else_branch } => {
+                self.expression(condition); self.statement(then_branch);
+                if let Some(branch) = else_branch { self.statement(branch); }
+            }
+            Stmt::While { condition, body } => { self.expression(condition); self.statement(body); }
+        }
+    }
+    fn expression(&mut self, expr: &Expr) {
+        match expr {
+            Expr::Literal(_) => {}
+            Expr::Identifier(name) => if !self.exists(name) { self.error(format!("undefined variable '{name}'")); },
+            Expr::Assign { name, value } => {
+                self.expression(value);
+                if !self.exists(name) { self.error(format!("assignment to undefined variable '{name}'")); }
+            }
+            Expr::Call { callee, arguments } => {
+                for arg in arguments { self.expression(arg); }
+                if let Expr::Identifier(name) = callee.as_ref() {
+                    match self.functions.get(name) {
+                        Some(info) if info.arity != arguments.len() => self.error(format!("function '{name}' expects {} argument(s), got {}", info.arity, arguments.len())),
+                        Some(_) => {}
+                        None => self.error(format!("undefined function '{name}'")),
+                    }
+                } else { self.expression(callee); self.error("only named functions can be called"); }
+            }
+            Expr::Unary { right, .. } | Expr::Grouping(right) => self.expression(right),
+            Expr::Binary { left, right, .. } | Expr::Logical { left, right, .. } => { self.expression(left); self.expression(right); }
+        }
+    }
+}
+pub fn analyze(program: &Program) -> Vec<SemanticError> { Analyzer::new().analyze(program) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Lexer, Parser};
+    fn check(source: &str) -> Vec<SemanticError> {
+        let (tokens, lex) = Lexer::new(source).tokenize(); assert!(lex.is_empty());
+        let (program, parse) = Parser::new(tokens).parse(); assert!(parse.is_empty());
+        analyze(&program)
+    }
+    #[test] fn accepts_valid_recursive_function() {
+        assert!(check("let x = 2; fn fact(n) { if (n <= 1) { return 1; } return n * fact(n - 1); } fact(x);").is_empty());
+    }
+    #[test] fn finds_unknown_variables() {
+        let e=check("missing; absent = 2;");
+        assert!(e.iter().any(|x|x.message.contains("undefined variable 'missing'")));
+        assert!(e.iter().any(|x|x.message.contains("assignment to undefined variable 'absent'")));
+    }
+    #[test] fn detects_duplicates_and_allows_shadowing() {
+        assert!(check("let x=1; let x=2;").iter().any(|e|e.message.contains("already declared")));
+        assert!(check("let x=1; { let x=2; x; }").is_empty());
+    }
+    #[test] fn detects_unknown_functions_and_wrong_arity() {
+        let e=check("fn f(x){return x;} f(); missing();");
+        assert!(e.iter().any(|x|x.message.contains("expects 1 argument")));
+        assert!(e.iter().any(|x|x.message.contains("undefined function 'missing'")));
+    }
+    #[test] fn detects_duplicate_parameters_and_functions() {
+        let e=check("fn f(x,x){return x;} fn f(){}");
+        assert!(e.iter().filter(|x|x.message.contains("already declared")).count()>=2);
+    }
+    #[test] fn detects_return_outside_function() {
+        assert!(check("return 1;").iter().any(|e|e.message.contains("only valid inside a function")));
+    }
+    #[test] fn function_parameters_do_not_leak() {
+        assert!(check("fn echo(value){return value;} echo(1); value;").iter().any(|e|e.message.contains("undefined variable 'value'")));
+    }
+}
