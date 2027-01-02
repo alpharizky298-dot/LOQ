@@ -17,6 +17,7 @@ pub enum Stmt {
     Expression(Expr),
     Block(Vec<Stmt>),
     If { condition: Expr, then_branch: Box<Stmt>, else_branch: Option<Box<Stmt>> },
+    While { condition: Expr, body: Box<Stmt> },
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
