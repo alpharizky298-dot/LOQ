@@ -100,6 +100,21 @@ impl Interpreter {
                     (op, v) => Err(RuntimeError { message: format!("operator '{op}' does not support {v}") }),
                 }
             }
+            Expr::Logical { left, operator, right } => {
+                let lhs = self.evaluate(left)?;
+                let Value::Boolean(lhs) = lhs else {
+                    return Err(RuntimeError { message: "logical operators require boolean operands".into() });
+                };
+                match operator.as_str() {
+                    "&&" if !lhs => Ok(Value::Boolean(false)),
+                    "||" if lhs => Ok(Value::Boolean(true)),
+                    "&&" | "||" => match self.evaluate(right)? {
+                        Value::Boolean(value) => Ok(Value::Boolean(value)),
+                        value => Err(RuntimeError { message: format!("logical operators require boolean operands, got {value}") }),
+                    },
+                    _ => Err(RuntimeError { message: format!("unknown logical operator '{operator}'") }),
+                }
+            }
             Expr::Binary { left, operator, right } => {
                 let lhs = self.evaluate(left)?;
                 let rhs = self.evaluate(right)?;
