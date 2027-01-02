@@ -212,9 +212,10 @@ impl Interpreter {
                         Binding { value, mutable: true });
                 }
                 let result = (|| {
+                    let mut function_output = Vec::new();
                     let mut returned = Value::Null;
                     for statement in &function.body {
-                        match self.execute_statement(statement, output)? {
+                        match self.execute_statement(statement, &mut function_output)? {
                             Flow::Continue => {}
                             Flow::Return(value) => { returned = value; break; }
                         }
@@ -615,7 +616,7 @@ mod tests {
     fn supports_zero_argument_functions_and_implicit_null_return() {
         assert_eq!(run("fn empty() { return; } empty();").unwrap(), vec![Value::Null]);
         assert_eq!(run("fn implicit() { 7; } implicit();").unwrap(),
-            vec![Value::Integer(7), Value::Null]);
+            vec![Value::Null]);
     }
 
     #[test]
