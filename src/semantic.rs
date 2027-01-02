@@ -24,9 +24,8 @@ impl Analyzer {
     }
     fn error(&mut self, message: impl Into<String>) { self.errors.push(SemanticError { message: message.into() }); }
     fn declare(&mut self, name: &str) {
-        if !self.scopes.last_mut().expect("root scope exists").insert(name.into()) {
-            self.error(format!("'{name}' is already declared in this scope"));
-        }
+        let inserted = self.scopes.last_mut().expect("root scope exists").insert(name.into());
+        if !inserted { self.error(format!("'{name}' is already declared in this scope")); }
     }
     fn exists(&self, name: &str) -> bool { self.scopes.iter().rev().any(|s| s.contains(name)) }
     fn statement(&mut self, stmt: &Stmt) {
@@ -74,8 +73,9 @@ impl Analyzer {
             Expr::Call { callee, arguments } => {
                 for arg in arguments { self.expression(arg); }
                 if let Expr::Identifier(name) = callee.as_ref() {
-                    match self.functions.get(name) {
-                        Some(info) if info.arity != arguments.len() => self.error(format!("function '{name}' expects {} argument(s), got {}", info.arity, arguments.len())),
+                    let arity = self.functions.get(name).map(|info| info.arity);
+                    match arity {
+                        Some(expected) if expected != arguments.len() => self.error(format!("function '{name}' expects {expected} argument(s), got {}", arguments.len())),
                         Some(_) => {}
                         None => self.error(format!("undefined function '{name}'")),
                     }
