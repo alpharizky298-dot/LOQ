@@ -65,7 +65,7 @@ impl Interpreter {
                         Some(expr) => self.evaluate(expr)?,
                         None => Value::Null,
                     };
-                    self.globals.insert(name.clone(), Binding { value, mutable });
+                    self.globals.insert(name.clone(), Binding { value, mutable: *mutable });
                 }
                 Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
             }
