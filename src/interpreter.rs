@@ -1,7 +1,36 @@
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::ast::{Expr, Program, Stmt};
 use crate::token::TokenValue;
+
+
+/// Compares an exact i64 value with an f64 without first rounding the integer
+/// to f64. Returns None for NaN, following IEEE-754 comparison semantics.
+fn compare_integer_float(integer: i64, float: f64) -> Option<Ordering> {
+    if float.is_nan() {
+        return None;
+    }
+    // 2^63 is exactly representable; i64::MAX as f64 rounds up to this value.
+    const I64_UPPER_EXCLUSIVE: f64 = 9_223_372_036_854_775_808.0;
+    const I64_LOWER_INCLUSIVE: f64 = -9_223_372_036_854_775_808.0;
+    if float >= I64_UPPER_EXCLUSIVE {
+        return Some(Ordering::Less);
+    }
+    if float < I64_LOWER_INCLUSIVE {
+        return Some(Ordering::Greater);
+    }
+
+    let truncated = float.trunc() as i64;
+    match integer.cmp(&truncated) {
+        Ordering::Equal => {
+            if float.fract() > 0.0 { Some(Ordering::Less) }
+            else if float.fract() < 0.0 { Some(Ordering::Greater) }
+            else { Some(Ordering::Equal) }
+        }
+        ordering => Some(ordering),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -166,17 +195,49 @@ impl Interpreter {
                 ">" => Ok(Boolean(a > b)), ">=" => Ok(Boolean(a >= b)),
                 _ => Err(error()),
             },
-            (a @ (Integer(_) | Float(_)), b @ (Integer(_) | Float(_))) => {
-                let number = |v: Value| match v { Integer(n) => n as f64, Float(n) => n, _ => unreachable!() };
-                let (a, b) = (number(a), number(b));
+            (Integer(a), Float(b)) => {
+                let ordering = compare_integer_float(a, b);
                 match op {
-                    "+" => Ok(Float(a + b)), "-" => Ok(Float(a - b)), "*" => Ok(Float(a * b)),
+                    "+" => Ok(Float(a as f64 + b)), "-" => Ok(Float(a as f64 - b)),
+                    "*" => Ok(Float(a as f64 * b)),
                     "/" if b == 0.0 => Err(RuntimeError { message: "division by zero".into() }),
-                    "/" => Ok(Float(a / b)), "%" if b == 0.0 => Err(RuntimeError { message: "remainder by zero".into() }),
-                    "%" => Ok(Float(a % b)), "==" => Ok(Boolean(a == b)), "!=" => Ok(Boolean(a != b)),
-                    "<" => Ok(Boolean(a < b)), "<=" => Ok(Boolean(a <= b)),
-                    ">" => Ok(Boolean(a > b)), ">=" => Ok(Boolean(a >= b)), _ => Err(error()),
+                    "/" => Ok(Float(a as f64 / b)),
+                    "%" if b == 0.0 => Err(RuntimeError { message: "remainder by zero".into() }),
+                    "%" => Ok(Float((a as f64) % b)),
+                    "==" => Ok(Boolean(ordering == Some(Ordering::Equal))),
+                    "!=" => Ok(Boolean(ordering != Some(Ordering::Equal))),
+                    "<" => Ok(Boolean(ordering == Some(Ordering::Less))),
+                    "<=" => Ok(Boolean(matches!(ordering, Some(Ordering::Less | Ordering::Equal)))),
+                    ">" => Ok(Boolean(ordering == Some(Ordering::Greater))),
+                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal))),
+                    _ => Err(error()),
                 }
+            }
+            (Float(a), Integer(b)) => {
+                let ordering = compare_integer_float(b, a).map(Ordering::reverse);
+                match op {
+                    "+" => Ok(Float(a + b as f64)), "-" => Ok(Float(a - b as f64)),
+                    "*" => Ok(Float(a * b as f64)),
+                    "/" if b == 0 => Err(RuntimeError { message: "division by zero".into() }),
+                    "/" => Ok(Float(a / b as f64)),
+                    "%" if b == 0 => Err(RuntimeError { message: "remainder by zero".into() }),
+                    "%" => Ok(Float(a % b as f64)),
+                    "==" => Ok(Boolean(ordering == Some(Ordering::Equal))),
+                    "!=" => Ok(Boolean(ordering != Some(Ordering::Equal))),
+                    "<" => Ok(Boolean(ordering == Some(Ordering::Less))),
+                    "<=" => Ok(Boolean(matches!(ordering, Some(Ordering::Less | Ordering::Equal)))),
+                    ">" => Ok(Boolean(ordering == Some(Ordering::Greater))),
+                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal))),
+                    _ => Err(error()),
+                }
+            }
+            (Float(a), Float(b)) => match op {
+                "+" => Ok(Float(a + b)), "-" => Ok(Float(a - b)), "*" => Ok(Float(a * b)),
+                "/" if b == 0.0 => Err(RuntimeError { message: "division by zero".into() }),
+                "/" => Ok(Float(a / b)), "%" if b == 0.0 => Err(RuntimeError { message: "remainder by zero".into() }),
+                "%" => Ok(Float(a % b)), "==" => Ok(Boolean(a == b)), "!=" => Ok(Boolean(a != b)),
+                "<" => Ok(Boolean(a < b)), "<=" => Ok(Boolean(a <= b)),
+                ">" => Ok(Boolean(a > b)), ">=" => Ok(Boolean(a >= b)), _ => Err(error()),
             }
             (Text(a), Text(b)) => match op {
                 "+" => Ok(Text(a + &b)), "==" => Ok(Boolean(a == b)), "!=" => Ok(Boolean(a != b)),
@@ -212,6 +273,22 @@ mod tests {
     #[test]
     fn evaluates_precedence_and_variables() {
         assert_eq!(run("let x = 2 + 3 * 4; x;").unwrap(), vec![Value::Integer(14)]);
+    }
+
+    #[test]
+    fn mixed_numeric_comparison_preserves_large_integer_precision() {
+        assert_eq!(run("9007199254740993 == 9007199254740992.0;").unwrap(),
+            vec![Value::Boolean(false)]);
+        assert_eq!(run("9007199254740993 > 9007199254740992.0;").unwrap(),
+            vec![Value::Boolean(true)]);
+        assert_eq!(run("9007199254740992.0 == 9007199254740993;").unwrap(),
+            vec![Value::Boolean(false)]);
+    }
+
+    #[test]
+    fn mixed_numeric_comparison_handles_fractional_values() {
+        assert_eq!(run("2 < 2.5; 3 > 2.5; 2 == 2.0;").unwrap(),
+            vec![Value::Boolean(true), Value::Boolean(true), Value::Boolean(true)]);
     }
 
     #[test]
