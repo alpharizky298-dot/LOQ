@@ -13,25 +13,16 @@ struct FunctionInfo { arity: usize }
 pub struct Analyzer {
     scopes: Vec<HashMap<String, bool>>,
     functions: HashMap<String, FunctionInfo>,
-    pending_functions: Vec<(Vec<String>, Vec<Stmt>)>,
     in_function: bool,
     errors: Vec<SemanticError>,
 }
 impl Analyzer {
     pub fn new() -> Self { Self { scopes: vec![HashMap::new()], ..Self::default() } }
     pub fn analyze(mut self, program: &Program) -> Vec<SemanticError> {
-        // Analyze top-level statements in source order so early calls cannot
-        // see functions that have not been declared yet.
+        // Analyze statements and function bodies in source order. This keeps
+        // static name resolution consistent with declarations available when
+        // the interpreter registers and executes them.
         for stmt in &program.statements { self.statement(stmt); }
-
-        // Function bodies execute later, so resolve their references after
-        // all top-level declarations have been collected.
-        let mut next_function = 0;
-        while next_function < self.pending_functions.len() {
-            let (parameters, body) = self.pending_functions[next_function].clone();
-            next_function += 1;
-            self.function_body(&parameters, &body);
-        }
         self.errors
     }
     fn error(&mut self, message: impl Into<String>) { self.errors.push(SemanticError { message: message.into() }); }
@@ -61,7 +52,7 @@ impl Analyzer {
                     return;
                 }
                 self.functions.insert(name.clone(), FunctionInfo { arity: parameters.len() });
-                self.pending_functions.push((parameters.clone(), body.clone()));
+                self.function_body(parameters, body);
             }
             Stmt::Return(value) => {
                 if !self.in_function { self.error("'return' is only valid inside a function"); }
@@ -176,13 +167,15 @@ mod tests {
     #[test] fn function_parameters_do_not_leak() {
         assert!(check("fn echo(value){return value;} echo(1); value;").iter().any(|e|e.message.contains("undefined variable 'value'")));
     }
-    #[test] fn function_bodies_can_call_later_top_level_functions() {
+    #[test] fn function_bodies_cannot_call_later_top_level_functions() {
         let errors = check("fn first() { return second(); } fn second() { return 42; } first();");
-        assert!(errors.is_empty(), "{errors:?}");
+        assert!(errors.iter().any(|error|
+            error.message == "undefined function 'second'"));
     }
-    #[test] fn function_bodies_can_reference_later_top_level_globals() {
+    #[test] fn function_bodies_cannot_reference_later_top_level_globals() {
         let errors = check("fn read_later() { return later; } let later = 7; read_later();");
-        assert!(errors.is_empty(), "{errors:?}");
+        assert!(errors.iter().any(|error|
+            error.message == "undefined variable 'later'"));
     }
     #[test] fn function_bodies_still_reject_unknown_functions() {
         let errors = check("fn broken() { return missing(); }");
@@ -193,10 +186,5 @@ mod tests {
         let errors = check("later(); fn later() { return 1; }");
         assert!(errors.iter().any(|error|
             error.message == "undefined function 'later'"));
-    }
-    #[test] fn deferred_function_body_checks_later_global_const_mutability() {
-        let errors = check("fn change() { later = 2; } const later = 1; change();");
-        assert!(errors.iter().any(|error|
-            error.message == "cannot assign to immutable binding 'later'"));
     }
 }
