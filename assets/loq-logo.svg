@@ -1,20 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
-<title id="title">LOQ</title><desc id="desc">A geometric cyan and violet symbol beside the LOQ wordmark.</desc>
-<defs>
- <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55F3FF"/><stop offset=".48" stop-color="#2878FF"/><stop offset="1" stop-color="#A66BFF"/></linearGradient>
- <linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#EAFBFF"/><stop offset=".52" stop-color="#8BDFFF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="35 55 290 210" role="img" aria-labelledby="title">
+<title id="title">LOQ symbol</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55F3FF"/><stop offset=".48" stop-color="#2878FF"/><stop offset="1" stop-color="#A66BFF"/></linearGradient></defs>
 <g fill="none" stroke="url(#g)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
- <path d="M205 75H112L55 132v56l57 57h93l57-57v-56l-57-57h-36"/>
- <path d="M112 132l57 56 57-56M169 188v57"/>
- <path d="M169 75v57"/>
+<path d="M205 75H112L55 132v56l57 57h93l57-57v-56l-57-57h-36"/>
+<path d="M112 132l57 56 57-56M169 188v57"/>
+<path d="M169 75v57"/>
 </g>
-<path d="M348 74v172" stroke="#64748b" stroke-width="3" opacity=".55"/>
-<g fill="url(#t)">
- <path d="M420 76h48v126h116v44H420z"/>
- <path d="M640 76h174l48 48v74l-48 48H640l-48-48v-74zm43 44-47 0v82h174v-82z" fill-rule="evenodd"/>
- <path d="M911 76h174l48 48v74l-48 48H911l-48-48v-74zm43 44-47 0v82h174v-82z" fill-rule="evenodd"/>
- <path d="M1034 192l62 54h-65l-62-54z"/>
-</g>
-<path d="M1150 77l8 19 19 8-19 8-8 19-8-19-19-8 19-8z" fill="#69DDFB"/>
 </svg>
