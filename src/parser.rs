@@ -34,6 +34,7 @@ impl Parser {
         if self.matches(&[TokenKind::Let]) { return self.variable(true); }
         if self.matches(&[TokenKind::Const]) { return self.variable(false); }
         if self.matches(&[TokenKind::If]) { return self.if_statement(); }
+        if self.matches(&[TokenKind::While]) { return self.while_statement(); }
         if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
         self.expression_statement()
     }
@@ -50,9 +51,18 @@ impl Parser {
         Some(Stmt::If { condition, then_branch, else_branch })
     }
 
+    fn while_statement(&mut self) -> Option<Stmt> {
+        self.consume(TokenKind::LeftParen, "expected '(' after 'while'")?;
+        let condition = self.expression()?;
+        self.consume(TokenKind::RightParen, "expected ')' after while condition")?;
+        let body = Box::new(self.statement()?);
+        Some(Stmt::While { condition, body })
+    }
+
     fn statement(&mut self) -> Option<Stmt> {
         if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
         if self.matches(&[TokenKind::If]) { return self.if_statement(); }
+        if self.matches(&[TokenKind::While]) { return self.while_statement(); }
         self.expression_statement()
     }
 
@@ -210,7 +220,7 @@ impl Parser {
         self.errors.push(ParseError { message: message.into(), line: self.peek().line, column: self.peek().column });
     }
     fn is_declaration_start(&self) -> bool {
-        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const | TokenKind::If)
+        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const | TokenKind::If | TokenKind::While)
     }
     fn synchronize(&mut self) {
         if self.is_declaration_start() || self.check(TokenKind::RightBrace) || self.check(TokenKind::Eof) {
@@ -344,6 +354,19 @@ mod tests {
     #[test]
     fn reports_missing_if_parentheses() {
         let (_, errors) = parse("if true 1;");
+        assert!(!errors.is_empty());
+    }
+
+    #[test]
+    fn parses_while_with_block_body() {
+        let (program, errors) = parse("while (true) { 1; }");
+        assert!(errors.is_empty());
+        assert!(matches!(program.statements.as_slice(), [Stmt::While { body, .. }] if matches!(body.as_ref(), Stmt::Block(_))));
+    }
+
+    #[test]
+    fn reports_missing_while_parentheses() {
+        let (_, errors) = parse("while true 1;");
         assert!(!errors.is_empty());
     }
 
