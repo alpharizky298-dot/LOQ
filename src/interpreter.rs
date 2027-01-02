@@ -57,7 +57,7 @@ impl Interpreter {
         let mut output = Vec::new();
         for statement in &program.statements {
             match statement {
-                Stmt::Variable { name, mutable: _, initializer } => {
+                Stmt::Variable { name, mutable, initializer } => {
                     if self.globals.contains_key(name) {
                         return Err(RuntimeError { message: format!("'{name}' is already declared") });
                     }
