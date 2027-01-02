@@ -21,7 +21,7 @@ let greeting = "hello" + " LOQ";
 result >= 20;
 ```
 
-Supported operators: equality (`==`, `!=`), comparisons (`<`, `<=`, `>`, `>=`), arithmetic (`+`, `-`, `*`, `/`, `%`), unary (`!`, `+`, `-`), and grouping (`(...)`).
+Logical operators `&&` and `||` require boolean operands and short-circuit from left to right. `&&` binds more tightly than `||`. Unary `!` currently supports booleans, null, numbers, and strings.\n\nExample: `cargo run -- run examples/logic.loq`.\n\nSupported operators: equality (`==`, `!=`), comparisons (`<`, `<=`, `>`, `>=`), arithmetic (`+`, `-`, `*`, `/`, `%`), unary (`!`, `+`, `-`), and grouping (`(...)`).
 
 Arithmetic supports integers and floating-point numbers. Integer division returns an integer when evenly divisible and a float otherwise. Division and remainder by zero are runtime errors. String concatenation uses `+`.
 
