@@ -39,7 +39,7 @@ Example:
 ```loq
 const language = "LOQ";
 let answer = 6 * 7;
-language + " says: " + answer;
+language + " says hello";
 answer >= 42;
 ```
 
