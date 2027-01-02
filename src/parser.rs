@@ -174,11 +174,15 @@ impl Parser {
     }
     fn check(&self, kind: TokenKind) -> bool { self.peek().kind == kind }
     fn advance(&mut self) -> &Token {
-        if !self.check(TokenKind::Eof) { self.current += 1; }
+        if !self.check(TokenKind::Eof) {
+            self.current = (self.current + 1).min(self.tokens.len() - 1);
+        }
         self.previous()
     }
     fn peek(&self) -> &Token { &self.tokens[self.current.min(self.tokens.len() - 1)] }
-    fn previous(&self) -> &Token { &self.tokens[self.current - 1] }
+    fn previous(&self) -> &Token {
+        &self.tokens[self.current.saturating_sub(1).min(self.tokens.len() - 1)]
+    }
     fn consume(&mut self, kind: TokenKind, message: &str) -> Option<Token> {
         if self.check(kind) { Some(self.advance().clone()) } else { self.error(message); None }
     }
@@ -283,6 +287,21 @@ mod tests {
         };
         assert_eq!(statements.len(), 1);
         assert!(matches!(&statements[0], Stmt::Variable { name, .. } if name == "kept"));
+    }
+
+    #[test]
+    fn previous_token_is_safe_before_any_token_is_consumed() {
+        let parser = Parser::new(vec![Token::new(TokenKind::Eof, String::new(), None, 1, 1)]);
+        assert_eq!(parser.previous().kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn advancing_at_eof_is_safe_and_does_not_move_past_stream() {
+        let mut parser = Parser::new(Vec::new());
+        assert_eq!(parser.advance().kind, TokenKind::Eof);
+        assert_eq!(parser.current, 0);
+        assert_eq!(parser.advance().kind, TokenKind::Eof);
+        assert_eq!(parser.current, 0);
     }
 
     #[test]
