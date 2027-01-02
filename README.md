@@ -44,7 +44,7 @@ The current implementation includes:
 
 - **Frontend:** lexer, token model, AST, and recursive-descent parser.
 - **Values:** integers, floating-point numbers, booleans, strings, and null.
-- **Bindings:** mutable `let`, immutable `const`, and assignment expressions.
+- **Bindings:** mutable `let`, immutable `const`, assignment expressions, and lexical block scopes.
 - **Expressions:** arithmetic, equality, comparisons, grouping, and unary operators.
 - **Boolean logic:** `&&` and `||` with short-circuit evaluation.
 - **Runtime checks:** undefined names, duplicate declarations, immutable assignment, division by zero, and integer overflow.
@@ -173,7 +173,7 @@ The roadmap is organized around language maturity rather than release dates.
 - [x] Tree-walk reference interpreter
 - [x] Primitive values and variable declarations
 - [x] Assignment and short-circuit boolean operators
-- [ ] Lexical scopes and block statements
+- [x] Lexical scopes and block statements
 - [ ] Control flow: `if`, `else`, and loops
 - [ ] Function declarations, calls, and returns
 - [ ] Semantic analysis and a documented type model
