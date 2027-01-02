@@ -1,7 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" width="800" xmlns:c2pa="http://c2pa.org/manifest">
-<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="800" spreadMethod="reflect">
-<stop offset="0" stop-color="#00f5ff"/><stop offset=".5" stop-color="#8a5cff"/><stop offset="1" stop-color="#ff2bd6"/>
-<animate attributeName="x1" values="0;800;0" dur="6s" repeatCount="indefinite"/><animate attributeName="x2" values="800;1600;800" dur="6s" repeatCount="indefinite"/></linearGradient></defs>
-<rect width="800" height="260" rx="16" fill="#0b0f1a"/>
-<g fill="url(#g)"><rect x="164" y="50" width="18" height="25" rx="3"/><rect x="184" y="50" width="18" height="25" rx="3"/><rect x="164" y="78" width="18" height="25" rx="3"/><rect x="184" y="78" width="18" height="25" rx="3"/><rect x="164" y="106" width="18" height="25" rx="3"/><rect x="184" y="106" width="18" height="25" rx="3"/><rect x="164" y="134" width="18" height="25" rx="3"/><rect x="184" y="134" width="18" height="25" rx="3"/><rect x="164" y="162" width="18" height="25" rx="3"/><rect x="184" y="162" width="18" height="25" rx="3"/><rect x="204" y="162" width="18" height="25" rx="3"/><rect x="224" y="162" width="18" height="25" rx="3"/><rect x="244" y="162" width="18" height="25" rx="3"/><rect x="264" y="162" width="18" height="25" rx="3"/><rect x="284" y="162" width="18" height="25" rx="3"/><rect x="352" y="50" width="18" height="25" rx="3"/><rect x="372" y="50" width="18" height="25" rx="3"/><rect x="392" y="50" width="18" height="25" rx="3"/><rect x="412" y="50" width="18" height="25" rx="3"/><rect x="432" y="50" width="18" height="25" rx="3"/><rect x="332" y="78" width="18" height="25" rx="3"/><rect x="352" y="78" width="18" height="25" rx="3"/><rect x="432" y="78" width="18" height="25" rx="3"/><rect x="452" y="78" width="18" height="25" rx="3"/><rect x="332" y="106" width="18" height="25" rx="3"/><rect x="352" y="106" width="18" height="25" rx="3"/><rect x="432" y="106" width="18" height="25" rx="3"/><rect x="452" y="106" width="18" height="25" rx="3"/><rect x="332" y="134" width="18" height="25" rx="3"/><rect x="352" y="134" width="18" height="25" rx="3"/><rect x="432" y="134" width="18" height="25" rx="3"/><rect x="452" y="134" width="18" height="25" rx="3"/><rect x="352" y="162" width="18" height="25" rx="3"/><rect x="372" y="162" width="18" height="25" rx="3"/><rect x="392" y="162" width="18" height="25" rx="3"/><rect x="412" y="162" width="18" height="25" rx="3"/><rect x="432" y="162" width="18" height="25" rx="3"/><rect x="520" y="50" width="18" height="25" rx="3"/><rect x="540" y="50" width="18" height="25" rx="3"/><rect x="560" y="50" width="18" height="25" rx="3"/><rect x="580" y="50" width="18" height="25" rx="3"/><rect x="600" y="50" width="18" height="25" rx="3"/><rect x="500" y="78" width="18" height="25" rx="3"/><rect x="520" y="78" width="18" height="25" rx="3"/><rect x="600" y="78" width="18" height="25" rx="3"/><rect x="620" y="78" width="18" height="25" rx="3"/><rect x="500" y="106" width="18" height="25" rx="3"/><rect x="520" y="106" width="18" height="25" rx="3"/><rect x="600" y="106" width="18" height="25" rx="3"/><rect x="620" y="106" width="18" height="25" rx="3"/><rect x="500" y="134" width="18" height="25" rx="3"/><rect x="520" y="134" width="18" height="25" rx="3"/><rect x="580" y="134" width="18" height="25" rx="3"/><rect x="600" y="134" width="18" height="25" rx="3"/><rect x="620" y="134" width="18" height="25" rx="3"/><rect x="520" y="162" width="18" height="25" rx="3"/><rect x="540" y="162" width="18" height="25" rx="3"/><rect x="560" y="162" width="18" height="25" rx="3"/><rect x="580" y="162" width="18" height="25" rx="3"/><rect x="600" y="162" width="18" height="25" rx="3"/><rect x="620" y="162" width="18" height="25" rx="3"/><rect x="164" y="200" width="476" height="3"/></g>
-<text x="400" y="233" text-anchor="middle" font-family="monospace" font-size="16" letter-spacing="6" fill="#00f5ff">&gt; SYSTEM // ONLINE_</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+<title id="title">LOQ</title><desc id="desc">A geometric cyan and violet symbol beside the LOQ wordmark.</desc>
+<defs>
+ <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55F3FF"/><stop offset=".48" stop-color="#2878FF"/><stop offset="1" stop-color="#A66BFF"/></linearGradient>
+ <linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#EAFBFF"/><stop offset=".52" stop-color="#8BDFFF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient>
+</defs>
+<g fill="none" stroke="url(#g)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M205 75H112L55 132v56l57 57h93l57-57v-56l-57-57h-36"/>
+ <path d="M112 132l57 56 57-56M169 188v57"/>
+ <path d="M169 75v57"/>
+</g>
+<path d="M348 74v172" stroke="#64748b" stroke-width="3" opacity=".55"/>
+<g fill="url(#t)">
+ <path d="M420 76h48v126h116v44H420z"/>
+ <path d="M640 76h174l48 48v74l-48 48H640l-48-48v-74zm43 44-47 0v82h174v-82z" fill-rule="evenodd"/>
+ <path d="M911 76h174l48 48v74l-48 48H911l-48-48v-74zm43 44-47 0v82h174v-82z" fill-rule="evenodd"/>
+ <path d="M1034 192l62 54h-65l-62-54z"/>
+</g>
+<path d="M1150 77l8 19 19 8-19 8-8 19-8-19-19-8 19-8z" fill="#69DDFB"/>
+</svg>
