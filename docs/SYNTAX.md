@@ -69,23 +69,33 @@ count; // 3
 
 Block-local declarations are recreated on each iteration and do not escape the body.
 
-## Function syntax (parser foundation)
+## Functions
 
-Function declarations, parameter lists, calls, and return statements are recognized by the parser:
+Named functions support parameters, calls, explicit and implicit returns, nested calls, and recursion:
 
 ```loq
 fn add(left, right) {
     return left + right;
 }
 
-add(20, 22);
+fn factorial(n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+add(20, 22); // 42
+factorial(5); // 120
 ```
 
-This is currently a front-end milestone only. The reference interpreter deliberately reports a clear runtime error for function declarations and calls until function execution, parameter binding, call frames, and return propagation are implemented.
+Arguments are evaluated from left to right. The runtime checks argument count before entering a function. Parameters are mutable local bindings and may shadow outer variables. A function that reaches its end without a `return` evaluates to `null`; a bare `return;` also returns `null`. A return propagates through nested blocks, conditionals, and loops.
+
+The current runtime supports named function declarations only. Function declarations are registered in the interpreter's function table; lexical closures, first-class function values, anonymous functions, and function overloading are not implemented. A `return` at top level is a runtime error.
 
 ## Current parser/runtime scope
 
-The parser accepts variable declarations, function syntax, expression statements and calls, return statements, lexical blocks, conditional `if`/`else` statements, and `while` loops. The reference interpreter executes variables, expressions, blocks, conditionals, and loops; function execution, collections, modules, semantic analysis, and bytecode execution remain planned features.
+The parser and reference interpreter support variables, expressions, named functions, parameter binding, calls, returns, lexical variable blocks, conditional `if`/`else` statements, and `while` loops. Collections, modules, semantic analysis, and bytecode execution remain planned features.
 
 
 ## Block scopes
