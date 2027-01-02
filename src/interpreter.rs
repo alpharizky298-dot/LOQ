@@ -70,10 +70,23 @@ struct Binding {
     mutable: bool,
 }
 
+#[derive(Debug, Clone)]
+struct Function {
+    parameters: Vec<String>,
+    body: Vec<Stmt>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Flow {
+    Continue,
+    Return(Value),
+}
+
 /// Small tree-walk runtime used as LOQ's semantic reference implementation.
 #[derive(Debug)]
 pub struct Interpreter {
     scopes: Vec<HashMap<String, Binding>>,
+    functions: HashMap<String, Function>,
 }
 
 impl Default for Interpreter {
@@ -82,56 +95,86 @@ impl Default for Interpreter {
 
 impl Interpreter {
     pub fn new() -> Self {
-        Self { scopes: vec![HashMap::new()] }
+        Self { scopes: vec![HashMap::new()], functions: HashMap::new() }
     }
 
     /// Executes a parsed program and returns values of expression statements.
     pub fn execute(&mut self, program: &Program) -> Result<Vec<Value>, RuntimeError> {
         let mut output = Vec::new();
         for statement in &program.statements {
-            self.execute_statement(statement, &mut output)?;
+            match self.execute_statement(statement, &mut output)? {
+                Flow::Continue => {}
+                Flow::Return(_) => return Err(RuntimeError {
+                    message: "return is only valid inside a function".into(),
+                }),
+            }
         }
         Ok(output)
     }
 
-    fn execute_statement(&mut self, statement: &Stmt, output: &mut Vec<Value>) -> Result<(), RuntimeError> {
+    fn execute_statement(&mut self, statement: &Stmt, output: &mut Vec<Value>) -> Result<Flow, RuntimeError> {
         match statement {
-            Stmt::Function { name, .. } => {
-                return Err(RuntimeError { message: format!("function '{name}' is parsed but function execution is not implemented yet") });
+            Stmt::Function { name, parameters, body } => {
+                if self.functions.contains_key(name) {
+                    return Err(RuntimeError { message: format!("function '{name}' is already declared") });
+                }
+                self.functions.insert(name.clone(), Function {
+                    parameters: parameters.clone(),
+                    body: body.clone(),
+                });
             }
-            Stmt::Return(_) => {
-                return Err(RuntimeError { message: "return is only valid inside an executable function".into() });
+            Stmt::Return(value) => {
+                let value = match value {
+                    Some(expression) => self.evaluate(expression, output)?,
+                    None => Value::Null,
+                };
+                return Ok(Flow::Return(value));
             }
             Stmt::Variable { name, mutable, initializer } => {
                 if self.scopes.last().unwrap().contains_key(name) {
                     return Err(RuntimeError { message: format!("'{name}' is already declared in this scope") });
                 }
-                let value = match initializer { Some(expr) => self.evaluate(expr)?, None => Value::Null };
+                let value = match initializer {
+                    Some(expr) => self.evaluate(expr, output)?,
+                    None => Value::Null,
+                };
                 self.scopes.last_mut().unwrap().insert(name.clone(), Binding { value, mutable: *mutable });
             }
-            Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
+            Stmt::Expression(expr) => output.push(self.evaluate(expr, output)?),
             Stmt::Block(statements) => {
                 self.scopes.push(HashMap::new());
-                let result = statements.iter().try_for_each(|statement| self.execute_statement(statement, output));
+                let result = (|| {
+                    for statement in statements {
+                        let flow = self.execute_statement(statement, output)?;
+                        if flow != Flow::Continue { return Ok(flow); }
+                    }
+                    Ok(Flow::Continue)
+                })();
                 self.scopes.pop();
-                result?;
+                return result;
             }
             Stmt::If { condition, then_branch, else_branch } => {
-                match self.evaluate(condition)? {
+                let flow = match self.evaluate(condition, output)? {
                     Value::Boolean(true) => self.execute_statement(then_branch, output)?,
                     Value::Boolean(false) => {
                         if let Some(branch) = else_branch {
-                            self.execute_statement(branch, output)?;
+                            self.execute_statement(branch, output)?
+                        } else {
+                            Flow::Continue
                         }
                     }
                     value => return Err(RuntimeError {
                         message: format!("if condition must be boolean, got {value}"),
                     }),
-                }
+                };
+                if flow != Flow::Continue { return Ok(flow); }
             }
             Stmt::While { condition, body } => loop {
-                match self.evaluate(condition)? {
-                    Value::Boolean(true) => self.execute_statement(body, output)?,
+                match self.evaluate(condition, output)? {
+                    Value::Boolean(true) => {
+                        let flow = self.execute_statement(body, output)?;
+                        if flow != Flow::Continue { return Ok(flow); }
+                    }
                     Value::Boolean(false) => break,
                     value => return Err(RuntimeError {
                         message: format!("while condition must be boolean, got {value}"),
@@ -139,12 +182,45 @@ impl Interpreter {
                 }
             }
         }
-        Ok(())
+        Ok(Flow::Continue)
     }
 
-    fn evaluate(&mut self, expr: &Expr) -> Result<Value, RuntimeError> {
+    fn evaluate(&mut self, expr: &Expr, output: &mut Vec<Value>) -> Result<Value, RuntimeError> {
         match expr {
-            Expr::Call { .. } => Err(RuntimeError { message: "function calls are parsed but function execution is not implemented yet".into() }),
+            Expr::Call { callee, arguments } => {
+                let Expr::Identifier(name) = callee.as_ref() else {
+                    return Err(RuntimeError { message: "only named functions can be called".into() });
+                };
+                let function = self.functions.get(name).cloned()
+                    .ok_or_else(|| RuntimeError { message: format!("undefined function '{name}'") })?;
+                if arguments.len() != function.parameters.len() {
+                    return Err(RuntimeError { message: format!(
+                        "function '{name}' expects {} argument(s), got {}",
+                        function.parameters.len(), arguments.len()
+                    ) });
+                }
+                let mut values = Vec::with_capacity(arguments.len());
+                for argument in arguments {
+                    values.push(self.evaluate(argument, output)?);
+                }
+                self.scopes.push(HashMap::new());
+                for (parameter, value) in function.parameters.iter().zip(values) {
+                    self.scopes.last_mut().unwrap().insert(parameter.clone(),
+                        Binding { value, mutable: true });
+                }
+                let result = (|| {
+                    let mut returned = Value::Null;
+                    for statement in &function.body {
+                        match self.execute_statement(statement, output)? {
+                            Flow::Continue => {}
+                            Flow::Return(value) => { returned = value; break; }
+                        }
+                    }
+                    Ok(returned)
+                })();
+                self.scopes.pop();
+                result
+            }
             Expr::Literal(value) => Ok(match value {
                 TokenValue::Integer(v) => Value::Integer(*v),
                 TokenValue::Float(v) => Value::Float(*v),
@@ -157,7 +233,7 @@ impl Interpreter {
                 .map(|binding| binding.value.clone())
                 .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") }),
             Expr::Assign { name, value } => {
-                let next = self.evaluate(value)?;
+                let next = self.evaluate(value, output)?;
                 let binding = self.scopes.iter_mut().rev().find_map(|scope| scope.get_mut(name))
                     .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") })?;
                 if !binding.mutable {
@@ -166,9 +242,9 @@ impl Interpreter {
                 binding.value = next.clone();
                 Ok(next)
             },
-            Expr::Grouping(inner) => self.evaluate(inner),
+            Expr::Grouping(inner) => self.evaluate(inner, output),
             Expr::Unary { operator, right } => {
-                let value = self.evaluate(right)?;
+                let value = self.evaluate(right, output)?;
                 match (operator.as_str(), value) {
                     ("-", Value::Integer(v)) => v.checked_neg().map(Value::Integer)
                         .ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
@@ -183,14 +259,14 @@ impl Interpreter {
                 }
             }
             Expr::Logical { left, operator, right } => {
-                let lhs = self.evaluate(left)?;
+                let lhs = self.evaluate(left, output)?;
                 let Value::Boolean(lhs) = lhs else {
                     return Err(RuntimeError { message: "logical operators require boolean operands".into() });
                 };
                 match operator.as_str() {
                     "&&" if !lhs => Ok(Value::Boolean(false)),
                     "||" if lhs => Ok(Value::Boolean(true)),
-                    "&&" | "||" => match self.evaluate(right)? {
+                    "&&" | "||" => match self.evaluate(right, output)? {
                         Value::Boolean(value) => Ok(Value::Boolean(value)),
                         value => Err(RuntimeError { message: format!("logical operators require boolean operands, got {value}") }),
                     },
@@ -198,8 +274,8 @@ impl Interpreter {
                 }
             }
             Expr::Binary { left, operator, right } => {
-                let lhs = self.evaluate(left)?;
-                let rhs = self.evaluate(right)?;
+                let lhs = self.evaluate(left, output)?;
+                let rhs = self.evaluate(right, output)?;
                 self.binary(lhs, operator, rhs)
             }
         }
@@ -524,6 +600,50 @@ mod tests {
     fn while_body_block_scope_is_recreated_per_iteration() {
         assert_eq!(run("let i = 0; while (i < 2) { let local = i; i = i + 1; } i;").unwrap(),
             vec![Value::Integer(1), Value::Integer(2), Value::Integer(2)]);
+    }
+
+    #[test]
+    fn calls_functions_with_parameters_and_returns_values() {
+        assert_eq!(run("fn add(a, b) { return a + b; } add(20, 22);").unwrap(),
+            vec![Value::Integer(42)]);
+    }
+
+    #[test]
+    fn supports_zero_argument_functions_and_implicit_null_return() {
+        assert_eq!(run("fn empty() { return; } empty();").unwrap(), vec![Value::Null]);
+        assert_eq!(run("fn implicit() { 7; } implicit();").unwrap(),
+            vec![Value::Integer(7), Value::Null]);
+    }
+
+    #[test]
+    fn supports_nested_calls_and_recursion() {
+        assert_eq!(run("fn twice(x) { return x * 2; } fn sum(a, b) { return a + b; } sum(twice(3), twice(4));").unwrap(),
+            vec![Value::Integer(14)]);
+        assert_eq!(run("fn factorial(n) { if (n <= 1) { return 1; } return n * factorial(n - 1); } factorial(5);").unwrap(),
+            vec![Value::Integer(120)]);
+    }
+
+    #[test]
+    fn return_propagates_out_of_nested_blocks_and_loops() {
+        assert_eq!(run("fn find() { while (true) { if (true) { return 9; } } return 0; } find();").unwrap(),
+            vec![Value::Integer(9)]);
+    }
+
+    #[test]
+    fn function_calls_restore_local_scope() {
+        assert_eq!(run("let x = 3; fn change(x) { x = 8; return x; } change(1); x;").unwrap(),
+            vec![Value::Integer(8), Value::Integer(3)]);
+    }
+
+    #[test]
+    fn reports_function_arity_and_unknown_function_errors() {
+        assert!(run("fn one(x) { return x; } one();").unwrap_err().message.contains("expects 1 argument"));
+        assert!(run("missing();").unwrap_err().message.contains("undefined function"));
+    }
+
+    #[test]
+    fn rejects_return_outside_function() {
+        assert!(run("return 1;").unwrap_err().message.contains("only valid inside a function"));
     }
 
     #[test]
