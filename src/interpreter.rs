@@ -110,6 +110,19 @@ impl Interpreter {
                 self.scopes.pop();
                 result?;
             }
+            Stmt::If { condition, then_branch, else_branch } => {
+                match self.evaluate(condition)? {
+                    Value::Boolean(true) => self.execute_statement(then_branch, output)?,
+                    Value::Boolean(false) => {
+                        if let Some(branch) = else_branch {
+                            self.execute_statement(branch, output)?;
+                        }
+                    }
+                    value => return Err(RuntimeError {
+                        message: format!("if condition must be boolean, got {value}"),
+                    }),
+                }
+            }
         }
         Ok(())
     }
@@ -442,6 +455,37 @@ mod tests {
     #[test]
     fn block_bindings_do_not_escape() {
         assert!(run("{ let hidden = 7; } hidden;").unwrap_err().message.contains("undefined variable"));
+    }
+
+    #[test]
+    fn executes_if_branch_and_skips_else() {
+        assert_eq!(run("let value = 0; if (true) { value = 1; } else { value = 2; } value;").unwrap(),
+            vec![Value::Integer(1), Value::Integer(1)]);
+    }
+
+    #[test]
+    fn executes_else_branch_when_condition_is_false() {
+        assert_eq!(run("if (false) 1; else 2;").unwrap(), vec![Value::Integer(2)]);
+    }
+
+    #[test]
+    fn if_without_else_can_skip_branch() {
+        assert_eq!(run("if (false) 1; 3;").unwrap(), vec![Value::Integer(3)]);
+    }
+
+    #[test]
+    fn nested_if_uses_nearest_else() {
+        assert_eq!(run("if (true) if (false) 1; else 2;").unwrap(), vec![Value::Integer(2)]);
+    }
+
+    #[test]
+    fn rejects_non_boolean_if_condition() {
+        assert!(run("if (1) 2;").unwrap_err().message.contains("if condition must be boolean"));
+    }
+
+    #[test]
+    fn if_block_scope_does_not_leak() {
+        assert!(run("if (true) { let hidden = 7; } hidden;").unwrap_err().message.contains("undefined variable"));
     }
 
     #[test]
