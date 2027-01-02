@@ -111,7 +111,8 @@ impl Interpreter {
 
     fn binary(&self, lhs: Value, op: &str, rhs: Value) -> Result<Value, RuntimeError> {
         use Value::{Boolean, Float, Integer, String as Text};
-        let error = || RuntimeError { message: format!("operator '{op}' cannot be applied to {lhs} and {rhs}") };
+        let error_message = format!("operator '{op}' cannot be applied to {lhs} and {rhs}");
+        let error = || RuntimeError { message: error_message.clone() };
         match (lhs, rhs) {
             (Integer(a), Integer(b)) => match op {
                 "+" => a.checked_add(b).map(Integer).ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
