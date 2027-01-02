@@ -16,6 +16,7 @@ pub enum Stmt {
     Variable { name: String, mutable: bool, initializer: Option<Expr> },
     Expression(Expr),
     Block(Vec<Stmt>),
+    If { condition: Expr, then_branch: Box<Stmt>, else_branch: Option<Box<Stmt>> },
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
