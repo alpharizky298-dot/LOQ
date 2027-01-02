@@ -140,7 +140,10 @@ impl Interpreter {
                 };
                 self.scopes.last_mut().unwrap().insert(name.clone(), Binding { value, mutable: *mutable });
             }
-            Stmt::Expression(expr) => output.push(self.evaluate(expr, output)?),
+            Stmt::Expression(expr) => {
+                let value = self.evaluate(expr, output)?;
+                output.push(value);
+            }
             Stmt::Block(statements) => {
                 self.scopes.push(HashMap::new());
                 let result = (|| {
