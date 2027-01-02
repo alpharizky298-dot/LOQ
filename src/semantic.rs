@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use crate::ast::{Expr, Program, Stmt};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,36 +11,40 @@ struct FunctionInfo { arity: usize }
 
 #[derive(Debug, Default)]
 pub struct Analyzer {
-    scopes: Vec<HashSet<String>>,
+    scopes: Vec<HashMap<String, bool>>,
     functions: HashMap<String, FunctionInfo>,
     in_function: bool,
     errors: Vec<SemanticError>,
 }
 impl Analyzer {
-    pub fn new() -> Self { Self { scopes: vec![HashSet::new()], ..Self::default() } }
+    pub fn new() -> Self { Self { scopes: vec![HashMap::new()], ..Self::default() } }
     pub fn analyze(mut self, program: &Program) -> Vec<SemanticError> {
         for stmt in &program.statements { self.statement(stmt); }
         self.errors
     }
     fn error(&mut self, message: impl Into<String>) { self.errors.push(SemanticError { message: message.into() }); }
-    fn declare(&mut self, name: &str) {
-        let inserted = self.scopes.last_mut().expect("root scope exists").insert(name.into());
+    fn declare(&mut self, name: &str, mutable: bool) {
+        let inserted = self.scopes.last_mut().expect("root scope exists")
+            .insert(name.into(), mutable).is_none();
         if !inserted { self.error(format!("'{name}' is already declared in this scope")); }
     }
-    fn exists(&self, name: &str) -> bool { self.scopes.iter().rev().any(|s| s.contains(name)) }
+    fn binding_mutability(&self, name: &str) -> Option<bool> {
+        self.scopes.iter().rev().find_map(|scope| scope.get(name).copied())
+    }
+    fn exists(&self, name: &str) -> bool { self.binding_mutability(name).is_some() }
     fn statement(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::Variable { name, initializer, .. } => {
+            Stmt::Variable { name, mutable, initializer } => {
                 if let Some(expr) = initializer { self.expression(expr); }
-                self.declare(name);
+                self.declare(name, *mutable);
             }
             Stmt::Function { name, parameters, body } => {
                 if self.functions.contains_key(name) { self.error(format!("function '{name}' is already declared")); return; }
                 self.functions.insert(name.clone(), FunctionInfo { arity: parameters.len() });
                 let was_in_function = self.in_function;
                 self.in_function = true;
-                self.scopes.push(HashSet::new());
-                for parameter in parameters { self.declare(parameter); }
+                self.scopes.push(HashMap::new());
+                for parameter in parameters { self.declare(parameter, true); }
                 for statement in body { self.statement(statement); }
                 self.scopes.pop();
                 self.in_function = was_in_function;
@@ -51,7 +55,7 @@ impl Analyzer {
             }
             Stmt::Expression(expr) => self.expression(expr),
             Stmt::Block(statements) => {
-                self.scopes.push(HashSet::new());
+                self.scopes.push(HashMap::new());
                 for statement in statements { self.statement(statement); }
                 self.scopes.pop();
             }
@@ -68,7 +72,11 @@ impl Analyzer {
             Expr::Identifier(name) => if !self.exists(name) { self.error(format!("undefined variable '{name}'")); },
             Expr::Assign { name, value } => {
                 self.expression(value);
-                if !self.exists(name) { self.error(format!("assignment to undefined variable '{name}'")); }
+                match self.binding_mutability(name) {
+                    None => self.error(format!("assignment to undefined variable '{name}'")),
+                    Some(false) => self.error(format!("cannot assign to immutable binding '{name}'")),
+                    Some(true) => {}
+                }
             }
             Expr::Call { callee, arguments } => {
                 for arg in arguments { self.expression(arg); }
@@ -120,6 +128,21 @@ mod tests {
     }
     #[test] fn detects_return_outside_function() {
         assert!(check("return 1;").iter().any(|e|e.message.contains("only valid inside a function")));
+    }
+    #[test] fn rejects_assignment_to_const_bindings() {
+        let errors = check("const fixed = 1; fixed = 2;");
+        assert!(errors.iter().any(|error|
+            error.message == "cannot assign to immutable binding 'fixed'"));
+    }
+    #[test] fn allows_assignment_to_let_bindings() {
+        assert!(check("let changing = 1; changing = 2;").is_empty());
+    }
+    #[test] fn assignment_uses_nearest_shadowed_binding_mutability() {
+        let errors = check("const value = 1; { let value = 2; value = 3; } value;");
+        assert!(errors.is_empty(), "{errors:?}");
+        let errors = check("let value = 1; { const value = 2; value = 3; }");
+        assert!(errors.iter().any(|error|
+            error.message == "cannot assign to immutable binding 'value'"));
     }
     #[test] fn function_parameters_do_not_leak() {
         assert!(check("fn echo(value){return value;} echo(1); value;").iter().any(|e|e.message.contains("undefined variable 'value'")));
