@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/loq-logo.svg" alt="LOQ symbol" width="150" />
+<img src="assets/loq-logo.png" alt="LOQ symbol" width="150" />
 
 ### A language taking shape.
 
