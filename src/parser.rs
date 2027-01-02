@@ -33,9 +33,29 @@ impl Parser {
     fn declaration(&mut self) -> Option<Stmt> {
         if self.matches(&[TokenKind::Let]) { return self.variable(true); }
         if self.matches(&[TokenKind::Const]) { return self.variable(false); }
+        if self.matches(&[TokenKind::If]) { return self.if_statement(); }
         if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
         self.expression_statement()
     }
+    fn if_statement(&mut self) -> Option<Stmt> {
+        self.consume(TokenKind::LeftParen, "expected '(' after 'if'")?;
+        let condition = self.expression()?;
+        self.consume(TokenKind::RightParen, "expected ')' after if condition")?;
+        let then_branch = Box::new(self.statement()?);
+        let else_branch = if self.matches(&[TokenKind::Else]) {
+            Some(Box::new(self.statement()?))
+        } else {
+            None
+        };
+        Some(Stmt::If { condition, then_branch, else_branch })
+    }
+
+    fn statement(&mut self) -> Option<Stmt> {
+        if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
+        if self.matches(&[TokenKind::If]) { return self.if_statement(); }
+        self.expression_statement()
+    }
+
     fn block(&mut self) -> Option<Stmt> {
         let mut statements = Vec::new();
         while !self.check(TokenKind::RightBrace) && !self.check(TokenKind::Eof) {
@@ -190,7 +210,7 @@ impl Parser {
         self.errors.push(ParseError { message: message.into(), line: self.peek().line, column: self.peek().column });
     }
     fn is_declaration_start(&self) -> bool {
-        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const)
+        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const | TokenKind::If)
     }
     fn synchronize(&mut self) {
         if self.is_declaration_start() || self.check(TokenKind::RightBrace) || self.check(TokenKind::Eof) {
@@ -302,6 +322,29 @@ mod tests {
         assert_eq!(parser.current, 0);
         assert_eq!(parser.advance().kind, TokenKind::Eof);
         assert_eq!(parser.current, 0);
+    }
+
+    #[test]
+    fn parses_if_with_else_blocks() {
+        let (program, errors) = parse("if (true) { 1; } else { 2; }");
+        assert!(errors.is_empty());
+        assert!(matches!(program.statements.as_slice(), [Stmt::If { else_branch: Some(_), .. }]));
+    }
+
+    #[test]
+    fn else_binds_to_nearest_if() {
+        let (program, errors) = parse("if (true) if (false) 1; else 2;");
+        assert!(errors.is_empty());
+        let [Stmt::If { then_branch, else_branch: None, .. }] = program.statements.as_slice() else {
+            panic!("expected outer if without else");
+        };
+        assert!(matches!(then_branch.as_ref(), Stmt::If { else_branch: Some(_), .. }));
+    }
+
+    #[test]
+    fn reports_missing_if_parentheses() {
+        let (_, errors) = parse("if true 1;");
+        assert!(!errors.is_empty());
     }
 
     #[test]
