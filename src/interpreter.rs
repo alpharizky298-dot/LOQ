@@ -38,7 +38,6 @@ impl std::fmt::Display for RuntimeError {
 #[derive(Debug, Clone)]
 struct Binding {
     value: Value,
-    mutable: bool,
 }
 
 /// Small tree-walk runtime used as LOQ's semantic reference implementation.
@@ -57,7 +56,7 @@ impl Interpreter {
         let mut output = Vec::new();
         for statement in &program.statements {
             match statement {
-                Stmt::Variable { name, mutable, initializer } => {
+                Stmt::Variable { name, mutable: _, initializer } => {
                     if self.globals.contains_key(name) {
                         return Err(RuntimeError { message: format!("'{name}' is already declared") });
                     }
@@ -65,7 +64,7 @@ impl Interpreter {
                         Some(expr) => self.evaluate(expr)?,
                         None => Value::Null,
                     };
-                    self.globals.insert(name.clone(), Binding { value, mutable: *mutable });
+                    self.globals.insert(name.clone(), Binding { value });
                 }
                 Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
             }
