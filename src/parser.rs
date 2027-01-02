@@ -32,12 +32,49 @@ impl Parser {
     }
     fn declaration(&mut self) -> Option<Stmt> {
         if self.matches(&[TokenKind::Let]) { return self.variable(true); }
+        if self.matches(&[TokenKind::Fn]) { return self.function_declaration(); }
+        if self.matches(&[TokenKind::Return]) { return self.return_statement(); }
         if self.matches(&[TokenKind::Const]) { return self.variable(false); }
         if self.matches(&[TokenKind::If]) { return self.if_statement(); }
         if self.matches(&[TokenKind::While]) { return self.while_statement(); }
         if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
         self.expression_statement()
     }
+    fn function_declaration(&mut self) -> Option<Stmt> {
+        let name_token = self.consume(TokenKind::Identifier, "expected function name")?;
+        let name = match name_token.value {
+            Some(TokenValue::Identifier(name)) => name,
+            _ => name_token.lexeme,
+        };
+        self.consume(TokenKind::LeftParen, "expected '(' after function name")?;
+        let mut parameters = Vec::new();
+        if !self.check(TokenKind::RightParen) {
+            loop {
+                let parameter = self.consume(TokenKind::Identifier, "expected parameter name")?;
+                let parameter_name = match parameter.value {
+                    Some(TokenValue::Identifier(name)) => name,
+                    _ => parameter.lexeme,
+                };
+                if parameters.contains(&parameter_name) {
+                    self.error("duplicate function parameter");
+                    return None;
+                }
+                parameters.push(parameter_name);
+                if !self.matches(&[TokenKind::Comma]) { break; }
+            }
+        }
+        self.consume(TokenKind::RightParen, "expected ')' after parameters")?;
+        self.consume(TokenKind::LeftBrace, "expected '{' before function body")?;
+        let Stmt::Block(body) = self.block()? else { unreachable!() };
+        Some(Stmt::Function { name, parameters, body })
+    }
+
+    fn return_statement(&mut self) -> Option<Stmt> {
+        let value = if self.check(TokenKind::Semicolon) { None } else { Some(self.expression()?) };
+        self.consume(TokenKind::Semicolon, "expected ';' after return value")?;
+        Some(Stmt::Return(value))
+    }
+
     fn if_statement(&mut self) -> Option<Stmt> {
         self.consume(TokenKind::LeftParen, "expected '(' after 'if'")?;
         let condition = self.expression()?;
@@ -61,6 +98,7 @@ impl Parser {
 
     fn statement(&mut self) -> Option<Stmt> {
         if self.matches(&[TokenKind::LeftBrace]) { return self.block(); }
+        if self.matches(&[TokenKind::Return]) { return self.return_statement(); }
         if self.matches(&[TokenKind::If]) { return self.if_statement(); }
         if self.matches(&[TokenKind::While]) { return self.while_statement(); }
         self.expression_statement()
@@ -167,7 +205,26 @@ impl Parser {
             let operator = self.previous().lexeme.clone();
             return Some(Expr::Unary { operator, right: Box::new(self.unary()?) });
         }
-        self.primary()
+        self.call()
+    }
+    fn call(&mut self) -> Option<Expr> {
+        let mut expr = self.primary()?;
+        loop {
+            if self.matches(&[TokenKind::LeftParen]) {
+                let mut arguments = Vec::new();
+                if !self.check(TokenKind::RightParen) {
+                    loop {
+                        arguments.push(self.expression()?);
+                        if !self.matches(&[TokenKind::Comma]) { break; }
+                    }
+                }
+                self.consume(TokenKind::RightParen, "expected ')' after arguments")?;
+                expr = Expr::Call { callee: Box::new(expr), arguments };
+            } else {
+                break;
+            }
+        }
+        Some(expr)
     }
     fn primary(&mut self) -> Option<Expr> {
         if self.matches(&[TokenKind::True]) { return Some(Expr::Literal(TokenValue::Boolean(true))); }
@@ -220,7 +277,7 @@ impl Parser {
         self.errors.push(ParseError { message: message.into(), line: self.peek().line, column: self.peek().column });
     }
     fn is_declaration_start(&self) -> bool {
-        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const | TokenKind::If | TokenKind::While)
+        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const | TokenKind::Fn | TokenKind::Return | TokenKind::If | TokenKind::While)
     }
     fn synchronize(&mut self) {
         if self.is_declaration_start() || self.check(TokenKind::RightBrace) || self.check(TokenKind::Eof) {
@@ -368,6 +425,40 @@ mod tests {
     fn reports_missing_while_parentheses() {
         let (_, errors) = parse("while true 1;");
         assert!(!errors.is_empty());
+    }
+
+
+    #[test]
+    fn parses_function_declaration_with_parameters_and_body() {
+        let (program, errors) = parse("fn add(a, b) { return a + b; }");
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(matches!(program.statements.as_slice(),
+            [Stmt::Function { name, parameters, body }]
+            if name == "add" && parameters == &vec!["a".to_string(), "b".to_string()]
+                && matches!(body.as_slice(), [Stmt::Return(Some(Expr::Binary { .. }))])));
+    }
+
+    #[test]
+    fn parses_function_calls_with_nested_arguments() {
+        let (program, errors) = parse("add(1, multiply(2, 3));");
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(matches!(program.statements.as_slice(),
+            [Stmt::Expression(Expr::Call { arguments, .. })]
+            if arguments.len() == 2 && matches!(&arguments[1], Expr::Call { .. })));
+    }
+
+    #[test]
+    fn parses_return_without_value() {
+        let (program, errors) = parse("fn stop() { return; }");
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(matches!(program.statements.as_slice(),
+            [Stmt::Function { body, .. }] if matches!(body.as_slice(), [Stmt::Return(None)])));
+    }
+
+    #[test]
+    fn rejects_duplicate_function_parameters() {
+        let (_, errors) = parse("fn invalid(value, value) { return value; }");
+        assert!(errors.iter().any(|error| error.message == "duplicate function parameter"));
     }
 
     #[test]
