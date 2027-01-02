@@ -11,7 +11,15 @@ impl std::fmt::Display for ParseError {
 
 pub struct Parser { tokens: Vec<Token>, current: usize, errors: Vec<ParseError> }
 impl Parser {
-    pub fn new(tokens: Vec<Token>) -> Self { Self { tokens, current: 0, errors: Vec::new() } }
+    pub fn new(mut tokens: Vec<Token>) -> Self {
+        if !tokens.last().is_some_and(|token| token.kind == TokenKind::Eof) {
+            let (line, column) = tokens.last().map_or((1, 1), |token| {
+                (token.line, token.column + token.lexeme.chars().count())
+            });
+            tokens.push(Token::new(TokenKind::Eof, String::new(), None, line, column));
+        }
+        Self { tokens, current: 0, errors: Vec::new() }
+    }
     pub fn parse(mut self) -> (Program, Vec<ParseError>) {
         let mut program = Program::default();
         while !self.check(TokenKind::Eof) {
@@ -204,6 +212,25 @@ mod tests {
         assert!(matches!(&program.statements[2], Stmt::Expression(Expr::Assign { value, .. })
             if matches!(value.as_ref(), Expr::Assign { .. })));
     }
+    #[test]
+    fn empty_token_stream_parses_without_panicking() {
+        let (program, errors) = Parser::new(Vec::new()).parse();
+        assert!(program.statements.is_empty());
+        assert!(errors.is_empty());
+    }
+
+    #[test]
+    fn token_stream_without_eof_is_terminated_safely() {
+        let (tokens, lex_errors) = Lexer::new("1;").tokenize();
+        assert!(lex_errors.is_empty());
+        let tokens_without_eof = tokens.into_iter()
+            .filter(|token| token.kind != TokenKind::Eof)
+            .collect();
+        let (program, errors) = Parser::new(tokens_without_eof).parse();
+        assert!(errors.is_empty());
+        assert_eq!(program.statements.len(), 1);
+    }
+
     #[test]
     fn missing_semicolon() { let (_, errors) = parse("let x=4"); assert!(!errors.is_empty()); }
 }
