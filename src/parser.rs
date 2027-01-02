@@ -138,7 +138,16 @@ impl Parser {
         if self.matches(&[TokenKind::False]) { return Some(Expr::Literal(TokenValue::Boolean(false))); }
         if self.matches(&[TokenKind::Null]) { return Some(Expr::Literal(TokenValue::Null)); }
         if self.matches(&[TokenKind::Integer, TokenKind::Float, TokenKind::String]) {
-            return self.previous().value.clone().map(Expr::Literal);
+            let token = self.previous();
+            if let Some(value) = token.value.clone() {
+                return Some(Expr::Literal(value));
+            }
+            self.errors.push(ParseError {
+                message: format!("invalid {:?} literal", token.kind).to_lowercase(),
+                line: token.line,
+                column: token.column,
+            });
+            return None;
         }
         if self.matches(&[TokenKind::Identifier]) {
             let token = self.previous();
@@ -229,6 +238,20 @@ mod tests {
         let (program, errors) = Parser::new(tokens_without_eof).parse();
         assert!(errors.is_empty());
         assert_eq!(program.statements.len(), 1);
+    }
+
+    #[test]
+    fn invalid_numeric_token_value_reports_parse_error_without_panicking() {
+        let tokens = vec![
+            Token::new(TokenKind::Float, "1.0e9999".into(), None, 1, 1),
+            Token::new(TokenKind::Semicolon, ";".into(), None, 1, 8),
+            Token::new(TokenKind::Eof, String::new(), None, 1, 9),
+        ];
+        let (program, errors) = Parser::new(tokens).parse();
+        assert!(program.statements.is_empty());
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].message, "invalid float literal");
+        assert_eq!((errors[0].line, errors[0].column), (1, 1));
     }
 
     #[test]
