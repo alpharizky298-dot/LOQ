@@ -1,6 +1,6 @@
 # LOQ Syntax Guide (Draft)
 
-This document describes the subset accepted by the current Rust parser. Execution semantics are not implemented yet.
+This document describes the subset accepted by the current Rust parser and reference interpreter.
 
 ## Declarations
 
@@ -9,20 +9,34 @@ let answer = 42;
 const language = "LOQ";
 ```
 
+Variables without an initializer receive `null`. A declaration name may only be defined once in the current global environment. `let` and `const` are both immutable in this initial runtime; assignment is not implemented yet.
+
 ## Expressions
 
 ```loq
 let result = (2 + 3) * 4;
 let ratio = 3.14;
 let enabled = true;
+let greeting = "hello" + " LOQ";
+result >= 20;
 ```
 
 Supported operators: equality (`==`, `!=`), comparisons (`<`, `<=`, `>`, `>=`), arithmetic (`+`, `-`, `*`, `/`, `%`), unary (`!`, `+`, `-`), and grouping (`(...)`).
+
+Arithmetic supports integers and floating-point numbers. Integer division returns an integer when evenly divisible and a float otherwise. Division and remainder by zero are runtime errors. String concatenation uses `+`.
+
+## Running programs
+
+```bash
+cargo run -- run examples/hello.loq
+```
+
+Expression statements print their resulting value. Declarations do not print.
 
 ## Lexical conventions
 
 Identifiers begin with an ASCII letter or underscore and may contain ASCII letters, digits, and underscores. Strings use double quotes. Supported escapes are `\\n`, `\\r`, `\\t`, `\\"`, and `\\\\`. Line comments begin with `//`.
 
-## Current parser scope
+## Current parser/runtime scope
 
-The initial parser accepts variable declarations and expression statements. Functions, control flow, assignment expressions, collections, modules, and runtime execution remain planned features.
+The initial parser accepts variable declarations and expression statements. Functions, control flow, assignment expressions, collections, modules, lexical block scopes, and bytecode execution remain planned features.
