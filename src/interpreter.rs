@@ -44,12 +44,12 @@ struct Binding {
 /// Small tree-walk runtime used as LOQ's semantic reference implementation.
 #[derive(Debug, Default)]
 pub struct Interpreter {
-    globals: HashMap<String, Binding>,
+    scopes: Vec<HashMap<String, Binding>>,
 }
 
 impl Interpreter {
     pub fn new() -> Self {
-        Self::default()
+        Self { scopes: vec![HashMap::new()] }
     }
 
     /// Executes a parsed program and returns values of expression statements.
