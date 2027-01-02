@@ -69,9 +69,23 @@ count; // 3
 
 Block-local declarations are recreated on each iteration and do not escape the body.
 
+## Function syntax (parser foundation)
+
+Function declarations, parameter lists, calls, and return statements are recognized by the parser:
+
+```loq
+fn add(left, right) {
+    return left + right;
+}
+
+add(20, 22);
+```
+
+This is currently a front-end milestone only. The reference interpreter deliberately reports a clear runtime error for function declarations and calls until function execution, parameter binding, call frames, and return propagation are implemented.
+
 ## Current parser/runtime scope
 
-The parser accepts variable declarations, expression statements, lexical blocks, conditional `if`/`else` statements, and `while` loops. Functions, collections, modules, semantic analysis, and bytecode execution remain planned features.
+The parser accepts variable declarations, function syntax, expression statements and calls, return statements, lexical blocks, conditional `if`/`else` statements, and `while` loops. The reference interpreter executes variables, expressions, blocks, conditionals, and loops; function execution, collections, modules, semantic analysis, and bytecode execution remain planned features.
 
 
 ## Block scopes
