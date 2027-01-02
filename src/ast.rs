@@ -15,6 +15,7 @@ pub enum Expr {
 pub enum Stmt {
     Variable { name: String, mutable: bool, initializer: Option<Expr> },
     Expression(Expr),
+    Block(Vec<Stmt>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
