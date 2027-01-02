@@ -96,6 +96,12 @@ impl Interpreter {
 
     fn execute_statement(&mut self, statement: &Stmt, output: &mut Vec<Value>) -> Result<(), RuntimeError> {
         match statement {
+            Stmt::Function { name, .. } => {
+                return Err(RuntimeError { message: format!("function '{name}' is parsed but function execution is not implemented yet") });
+            }
+            Stmt::Return(_) => {
+                return Err(RuntimeError { message: "return is only valid inside an executable function".into() });
+            }
             Stmt::Variable { name, mutable, initializer } => {
                 if self.scopes.last().unwrap().contains_key(name) {
                     return Err(RuntimeError { message: format!("'{name}' is already declared in this scope") });
@@ -138,6 +144,7 @@ impl Interpreter {
 
     fn evaluate(&mut self, expr: &Expr) -> Result<Value, RuntimeError> {
         match expr {
+            Expr::Call { .. } => Err(RuntimeError { message: "function calls are parsed but function execution is not implemented yet".into() }),
             Expr::Literal(value) => Ok(match value {
                 TokenValue::Integer(v) => Value::Integer(*v),
                 TokenValue::Float(v) => Value::Float(*v),
