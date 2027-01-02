@@ -123,6 +123,15 @@ impl Interpreter {
                     }),
                 }
             }
+            Stmt::While { condition, body } => loop {
+                match self.evaluate(condition)? {
+                    Value::Boolean(true) => self.execute_statement(body, output)?,
+                    Value::Boolean(false) => break,
+                    value => return Err(RuntimeError {
+                        message: format!("while condition must be boolean, got {value}"),
+                    }),
+                }
+            }
         }
         Ok(())
     }
@@ -486,6 +495,28 @@ mod tests {
     #[test]
     fn if_block_scope_does_not_leak() {
         assert!(run("if (true) { let hidden = 7; } hidden;").unwrap_err().message.contains("undefined variable"));
+    }
+
+    #[test]
+    fn while_repeats_until_condition_becomes_false() {
+        assert_eq!(run("let i = 0; while (i < 3) { i = i + 1; } i;").unwrap(),
+            vec![Value::Integer(1), Value::Integer(2), Value::Integer(3), Value::Integer(3)]);
+    }
+
+    #[test]
+    fn while_false_skips_body() {
+        assert_eq!(run("let i = 0; while (false) { i = 1; } i;").unwrap(), vec![Value::Integer(0)]);
+    }
+
+    #[test]
+    fn while_requires_boolean_condition() {
+        assert!(run("while (1) 2;").unwrap_err().message.contains("while condition must be boolean"));
+    }
+
+    #[test]
+    fn while_body_block_scope_is_recreated_per_iteration() {
+        assert_eq!(run("let i = 0; while (i < 2) { let local = i; i = i + 1; } i;").unwrap(),
+            vec![Value::Integer(1), Value::Integer(2), Value::Integer(2)]);
     }
 
     #[test]
