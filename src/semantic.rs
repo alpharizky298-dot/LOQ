@@ -24,8 +24,13 @@ impl Analyzer {
     }
     fn error(&mut self, message: impl Into<String>) { self.errors.push(SemanticError { message: message.into() }); }
     fn declare(&mut self, name: &str, mutable: bool) {
-        let inserted = self.scopes.last_mut().expect("root scope exists")
-            .insert(name.into(), mutable).is_none();
+        let scope = self.scopes.last_mut().expect("root scope exists");
+        let inserted = if scope.contains_key(name) {
+            false
+        } else {
+            scope.insert(name.into(), mutable);
+            true
+        };
         if !inserted { self.error(format!("'{name}' is already declared in this scope")); }
     }
     fn binding_mutability(&self, name: &str) -> Option<bool> {
@@ -136,6 +141,11 @@ mod tests {
     }
     #[test] fn allows_assignment_to_let_bindings() {
         assert!(check("let changing = 1; changing = 2;").is_empty());
+    }
+    #[test] fn duplicate_declaration_does_not_change_original_mutability() {
+        let errors = check("const fixed = 1; let fixed = 2; fixed = 3;");
+        assert!(errors.iter().any(|error|
+            error.message == "cannot assign to immutable binding 'fixed'"));
     }
     #[test] fn assignment_uses_nearest_shadowed_binding_mutability() {
         let errors = check("const value = 1; { let value = 2; value = 3; } value;");
