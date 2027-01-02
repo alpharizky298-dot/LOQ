@@ -125,7 +125,7 @@ impl Interpreter {
             }
             Stmt::Return(value) => {
                 let value = match value {
-                    Some(expression) => self.evaluate(expression, output)?,
+                    Some(expression) => self.evaluate(expression)?,
                     None => Value::Null,
                 };
                 return Ok(Flow::Return(value));
@@ -135,13 +135,13 @@ impl Interpreter {
                     return Err(RuntimeError { message: format!("'{name}' is already declared in this scope") });
                 }
                 let value = match initializer {
-                    Some(expr) => self.evaluate(expr, output)?,
+                    Some(expr) => self.evaluate(expr)?,
                     None => Value::Null,
                 };
                 self.scopes.last_mut().unwrap().insert(name.clone(), Binding { value, mutable: *mutable });
             }
             Stmt::Expression(expr) => {
-                let value = self.evaluate(expr, output)?;
+                let value = self.evaluate(expr)?;
                 output.push(value);
             }
             Stmt::Block(statements) => {
@@ -157,7 +157,7 @@ impl Interpreter {
                 return result;
             }
             Stmt::If { condition, then_branch, else_branch } => {
-                let flow = match self.evaluate(condition, output)? {
+                let flow = match self.evaluate(condition)? {
                     Value::Boolean(true) => self.execute_statement(then_branch, output)?,
                     Value::Boolean(false) => {
                         if let Some(branch) = else_branch {
@@ -173,7 +173,7 @@ impl Interpreter {
                 if flow != Flow::Continue { return Ok(flow); }
             }
             Stmt::While { condition, body } => loop {
-                match self.evaluate(condition, output)? {
+                match self.evaluate(condition)? {
                     Value::Boolean(true) => {
                         let flow = self.execute_statement(body, output)?;
                         if flow != Flow::Continue { return Ok(flow); }
@@ -188,7 +188,7 @@ impl Interpreter {
         Ok(Flow::Continue)
     }
 
-    fn evaluate(&mut self, expr: &Expr, output: &mut Vec<Value>) -> Result<Value, RuntimeError> {
+    fn evaluate(&mut self, expr: &Expr) -> Result<Value, RuntimeError> {
         match expr {
             Expr::Call { callee, arguments } => {
                 let Expr::Identifier(name) = callee.as_ref() else {
@@ -204,8 +204,11 @@ impl Interpreter {
                 }
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
-                    values.push(self.evaluate(argument, output)?);
+                    values.push(self.evaluate(argument)?);
                 }
+                // Keep the global environment, but hide the caller's local frames.
+                // This gives functions lexical global scope rather than dynamic scope.
+                let caller_scopes = self.scopes.split_off(1);
                 self.scopes.push(HashMap::new());
                 for (parameter, value) in function.parameters.iter().zip(values) {
                     self.scopes.last_mut().unwrap().insert(parameter.clone(),
@@ -223,6 +226,7 @@ impl Interpreter {
                     Ok(returned)
                 })();
                 self.scopes.pop();
+                self.scopes.extend(caller_scopes);
                 result
             }
             Expr::Literal(value) => Ok(match value {
@@ -237,7 +241,7 @@ impl Interpreter {
                 .map(|binding| binding.value.clone())
                 .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") }),
             Expr::Assign { name, value } => {
-                let next = self.evaluate(value, output)?;
+                let next = self.evaluate(value)?;
                 let binding = self.scopes.iter_mut().rev().find_map(|scope| scope.get_mut(name))
                     .ok_or_else(|| RuntimeError { message: format!("undefined variable '{name}'") })?;
                 if !binding.mutable {
@@ -246,9 +250,9 @@ impl Interpreter {
                 binding.value = next.clone();
                 Ok(next)
             },
-            Expr::Grouping(inner) => self.evaluate(inner, output),
+            Expr::Grouping(inner) => self.evaluate(inner),
             Expr::Unary { operator, right } => {
-                let value = self.evaluate(right, output)?;
+                let value = self.evaluate(right)?;
                 match (operator.as_str(), value) {
                     ("-", Value::Integer(v)) => v.checked_neg().map(Value::Integer)
                         .ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
@@ -263,14 +267,14 @@ impl Interpreter {
                 }
             }
             Expr::Logical { left, operator, right } => {
-                let lhs = self.evaluate(left, output)?;
+                let lhs = self.evaluate(left)?;
                 let Value::Boolean(lhs) = lhs else {
                     return Err(RuntimeError { message: "logical operators require boolean operands".into() });
                 };
                 match operator.as_str() {
                     "&&" if !lhs => Ok(Value::Boolean(false)),
                     "||" if lhs => Ok(Value::Boolean(true)),
-                    "&&" | "||" => match self.evaluate(right, output)? {
+                    "&&" | "||" => match self.evaluate(right)? {
                         Value::Boolean(value) => Ok(Value::Boolean(value)),
                         value => Err(RuntimeError { message: format!("logical operators require boolean operands, got {value}") }),
                     },
@@ -278,8 +282,8 @@ impl Interpreter {
                 }
             }
             Expr::Binary { left, operator, right } => {
-                let lhs = self.evaluate(left, output)?;
-                let rhs = self.evaluate(right, output)?;
+                let lhs = self.evaluate(left)?;
+                let rhs = self.evaluate(right)?;
                 self.binary(lhs, operator, rhs)
             }
         }
@@ -637,6 +641,12 @@ mod tests {
     fn function_calls_restore_local_scope() {
         assert_eq!(run("let x = 3; fn change(x) { x = 8; return x; } change(1); x;").unwrap(),
             vec![Value::Integer(8), Value::Integer(3)]);
+    }
+
+    #[test]
+    fn functions_do_not_capture_or_inherit_caller_local_scopes() {
+        assert_eq!(run("let value = 90; { let value = 2; fn read() { return value; } read(); }").unwrap(),
+            vec![Value::Integer(90)]);
     }
 
     #[test]
