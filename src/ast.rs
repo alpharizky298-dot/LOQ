@@ -4,6 +4,7 @@ use crate::token::TokenValue;
 pub enum Expr {
     Literal(TokenValue),
     Identifier(String),
+    Assign { name: String, value: Box<Expr> },
     Unary { operator: String, right: Box<Expr> },
     Binary { left: Box<Expr>, operator: String, right: Box<Expr> },
     Logical { left: Box<Expr>, operator: String, right: Box<Expr> },
