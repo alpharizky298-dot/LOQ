@@ -1,6 +1,12 @@
 <div align="center">
 
-# LOQ
+<pre>
+ _      ____    ___
+| |    / __ \  / _ \
+| |   | |  | || | | |
+| |___| |__| || |_| |
+|______\____/  \___/
+</pre>
 
 ### A language taking shape.
 
