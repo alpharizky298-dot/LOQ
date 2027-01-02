@@ -95,7 +95,7 @@ The current runtime supports named function declarations only. Function declarat
 
 ## Current parser/runtime scope
 
-The parser and reference interpreter support variables, expressions, named functions, parameter binding, calls, returns, lexical variable blocks, conditional `if`/`else` statements, and `while` loops. Collections, modules, semantic analysis, and bytecode execution remain planned features.
+The parser and reference interpreter support variables, expressions, named functions, parameter binding, calls, returns, lexical variable blocks, conditional `if`/`else` statements, and `while` loops. Collections, modules, and bytecode execution remain planned features. The `check` command performs static name, scope, function-arity, and return-context validation before execution.
 
 
 ## Block scopes
