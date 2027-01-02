@@ -20,7 +20,7 @@ Rust does not guarantee lower memory use for every workload; LOQ will be benchma
 - Reports lexical and syntax errors with source locations.
 - Parses `let` and `const` declarations and arithmetic/comparison expressions.
 - Executes integer, floating-point, boolean, string, and null expressions.
-- Supports variable lookup, unary operators, comparisons, and arithmetic.
+- Supports variable lookup, unary operators, comparisons, arithmetic, and short-circuit boolean logic (`&&`, `||`).
 - Detects undefined/duplicate variables, division by zero, and integer overflow.
 - Provides `loq tokenize`, `loq parse`, and `loq run` commands.
 
