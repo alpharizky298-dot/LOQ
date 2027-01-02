@@ -365,6 +365,50 @@ mod tests {
     }
 
     #[test]
+    fn reports_integer_addition_overflow() {
+        assert_eq!(
+            run("9223372036854775807 + 1;").unwrap_err().message,
+            "integer overflow"
+        );
+        assert_eq!(
+            run("(-9223372036854775807 - 1) + (-1);").unwrap_err().message,
+            "integer overflow"
+        );
+    }
+
+    #[test]
+    fn reports_integer_subtraction_overflow() {
+        assert_eq!(
+            run("(-9223372036854775807 - 1) - 1;").unwrap_err().message,
+            "integer overflow"
+        );
+        assert_eq!(
+            run("9223372036854775807 - (-1);").unwrap_err().message,
+            "integer overflow"
+        );
+    }
+
+    #[test]
+    fn reports_integer_multiplication_overflow() {
+        assert_eq!(
+            run("9223372036854775807 * 2;").unwrap_err().message,
+            "integer overflow"
+        );
+        assert_eq!(
+            run("(-9223372036854775807 - 1) * -1;").unwrap_err().message,
+            "integer overflow"
+        );
+    }
+
+    #[test]
+    fn reports_integer_negation_overflow() {
+        assert_eq!(
+            run("-(-9223372036854775807 - 1);").unwrap_err().message,
+            "integer overflow"
+        );
+    }
+
+    #[test]
     fn reports_division_by_zero() {
         assert!(run("1 / 0;").unwrap_err().message.contains("division by zero"));
     }
