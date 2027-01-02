@@ -55,9 +55,23 @@ if (score >= 60) {
 
 An `else` associates with the nearest unmatched `if`. An `if` without `else` does nothing when its condition is false.
 
+## While loops
+
+A `while` loop reevaluates its boolean condition before every iteration. Its body may be a block or a single expression statement. A non-boolean condition is a runtime error.
+
+```loq
+let count = 0;
+while (count < 3) {
+    count = count + 1;
+}
+count; // 3
+```
+
+Block-local declarations are recreated on each iteration and do not escape the body.
+
 ## Current parser/runtime scope
 
-The parser accepts variable declarations, expression statements, lexical blocks, and conditional `if`/`else` statements. Loops, functions, collections, modules, semantic analysis, and bytecode execution remain planned features.
+The parser accepts variable declarations, expression statements, lexical blocks, conditional `if`/`else` statements, and `while` loops. Functions, collections, modules, semantic analysis, and bytecode execution remain planned features.
 
 
 ## Block scopes
