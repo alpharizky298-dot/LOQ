@@ -1,6 +1,6 @@
 use std::{env, fs, process::ExitCode};
 
-use loq::{Interpreter, Lexer, Parser};
+use loq::{analyze, Interpreter, Lexer, Parser};
 
 fn main() -> ExitCode {
     let mut args = env::args().skip(1);
@@ -27,7 +27,7 @@ fn main() -> ExitCode {
             for token in tokens { println!("{token}"); }
             ExitCode::SUCCESS
         }
-        "parse" | "run" => {
+        "parse" | "check" | "run" => {
             let (program, errors) = Parser::new(tokens).parse();
             if !errors.is_empty() {
                 for error in errors { eprintln!("parse error: {error}"); }
@@ -35,6 +35,15 @@ fn main() -> ExitCode {
             }
             if command == "parse" {
                 println!("{program:#?}");
+                return ExitCode::SUCCESS;
+            }
+            let semantic_errors = analyze(&program);
+            if !semantic_errors.is_empty() {
+                for error in semantic_errors { eprintln!("{error}"); }
+                return ExitCode::from(1);
+            }
+            if command == "check" {
+                println!("LOQ: no semantic errors found");
                 return ExitCode::SUCCESS;
             }
             match Interpreter::new().execute(&program) {
@@ -53,5 +62,5 @@ fn main() -> ExitCode {
 }
 
 fn usage() {
-    eprintln!("LOQ — modern general-purpose language\nUsage: loq tokenize <file.loq> | loq parse <file.loq> | loq run <file.loq>");
+    eprintln!("LOQ — modern general-purpose language\nUsage: loq tokenize <file.loq> | loq parse <file.loq> | loq check <file.loq> | loq run <file.loq>");
 }
