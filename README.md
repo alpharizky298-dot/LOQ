@@ -1,71 +1,65 @@
-<!-- LOQ / project overview -->
-
 <div align="center">
 
 # LOQ
 
-**A language taking shape.**
+### A language taking shape.
 
-A general-purpose programming language built in Rust, designed around a small, explicit core and a hybrid execution model.
+**A general-purpose programming language with a Rust-powered foundation and a hybrid execution vision.**
 
 [![CI](https://github.com/alpharizky298-dot/LOQ/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alpharizky298-dot/LOQ/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-8b9cf7.svg)](LICENSE)
-[![Rust 1.85+](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org/)
+[![License](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)](LICENSE)
+[![Rust](https://img.shields.io/badge/built_with-Rust-000000?style=flat-square&logo=rust)](https://www.rust-lang.org/)
+[![Stage](https://img.shields.io/badge/stage-pre--alpha-f59e0b?style=flat-square)](#project-status)
+
+[Overview](#overview) · [Features](#implemented-today) · [Quick start](#quick-start) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
 </div>
 
 ---
 
-> **Development status — pre-alpha**
->
-> LOQ currently has a working lexer, parser, AST, and tree-walk reference interpreter. Its syntax and runtime behavior are still evolving. It is an experimental project, not yet suitable for production use.
+> [!IMPORTANT]
+> **LOQ is pre-alpha software.** The lexer, parser, AST, and tree-walk reference interpreter are under active development. Syntax and runtime behavior may change. It is not ready for production workloads.
 
-## Direction
+## Overview
 
-LOQ is being developed as a language first, not as a syntax skin over another runtime.
+LOQ is an experimental programming language being built from the ground up.
 
-The implementation is written in **Rust**. The intended execution architecture is hybrid:
+Its implementation is written in **Rust**. The project is exploring a **hybrid execution architecture**: begin with a small reference interpreter, introduce a portable bytecode virtual machine, and later investigate native and WebAssembly compilation targets.
 
-- **Reference interpreter** — a straightforward implementation used to establish and test language semantics.
-- **Bytecode virtual machine** — the planned portable execution target.
-- **Native and WebAssembly backends** — planned compilation targets built on the same language foundation.
+The central engineering constraint is simple: language semantics should remain understandable and consistent as execution strategies evolve.
 
-The goal is to keep the language specification independent from any single execution engine. Performance decisions will be measured as the implementation matures.
+### Design priorities
 
-## A first look
-
-A small program using the syntax supported today:
-
-```loq
-const language = "LOQ";
-
-let answer = 6 * 7;
-answer = answer + 1;
-
-language + " / " + answer;
-answer >= 42;
-```
-
-The current interpreter evaluates expression statements and prints their results.
-
-## What works today
-
-| Area | Current state |
+| Priority | What it means |
 | --- | --- |
-| Lexer | Identifiers, keywords, literals, operators, line comments |
-| Parser | Declarations and expression statements |
-| Values | Integers, floats, booleans, strings, null |
-| Bindings | Mutable `let`, immutable `const`, assignment |
-| Expressions | Arithmetic, comparisons, unary operators |
-| Logic | Boolean `&&` and `||` with short-circuit evaluation |
-| Runtime checks | Undefined names, duplicate declarations, division by zero, integer overflow |
-| CLI | `tokenize`, `parse`, and `run` |
+| **Clear semantics** | Syntax and runtime behavior are specified, tested, and documented. |
+| **Portable execution** | The language is not designed around one operating system or backend. |
+| **Resource awareness** | Memory and performance claims must be supported by measurement. |
+| **Incremental design** | Build a dependable core before expanding the language surface. |
+| **Open development** | Decisions, limitations, and unfinished work remain visible. |
 
-This table describes the implemented subset, not the final language specification.
+## Implemented today
 
-## Run from source
+The current implementation includes:
 
-**Requirements:** Rust 1.85 or newer and Cargo.
+- **Frontend:** lexer, token model, AST, and recursive-descent parser.
+- **Values:** integers, floating-point numbers, booleans, strings, and null.
+- **Bindings:** mutable `let`, immutable `const`, and assignment expressions.
+- **Expressions:** arithmetic, equality, comparisons, grouping, and unary operators.
+- **Boolean logic:** `&&` and `||` with short-circuit evaluation.
+- **Runtime checks:** undefined names, duplicate declarations, immutable assignment, division by zero, and integer overflow.
+- **CLI:** source tokenization, parsing, and execution through `loq tokenize`, `loq parse`, and `loq run`.
+
+This is a snapshot of the implemented subset, not a promise that every planned language feature already works.
+
+## Quick start
+
+### Requirements
+
+- Rust **1.85+**
+- Cargo (included with the Rust toolchain)
+
+### Build
 
 ```bash
 git clone https://github.com/alpharizky298-dot/LOQ.git
@@ -73,82 +67,178 @@ cd LOQ
 
 cargo build --release
 cargo test
-
-cargo run -- run examples/hello.loq
 ```
 
-The CLI accepts a source file for each command:
+### Run an example
 
 ```bash
-cargo run -- tokenize examples/hello.loq
-cargo run -- parse examples/hello.loq
-cargo run -- run examples/hello.loq
+cargo run -- run examples/logic.loq
 ```
+
+Inspect the frontend at each stage:
+
+```bash
+cargo run -- tokenize examples/logic.loq
+cargo run -- parse examples/logic.loq
+cargo run -- run examples/logic.loq
+```
+
+## Language preview
+
+The following uses syntax supported by the current parser and interpreter:
+
+```loq
+// Bindings
+const limit = 42;
+let value = 40;
+
+// Assignment
+value = value + 2;
+
+// Expressions
+value == limit;
+value >= 40;
+
+// Short-circuit boolean logic
+let ready = true;
+let connected = false;
+
+ready && true;
+connected || ready;
+!connected;
+```
+
+Expression statements are evaluated and their values are printed by the current CLI. Variable declarations themselves do not print.
+
+For more detail, see the [syntax guide](docs/SYNTAX.md) and runnable [examples](examples/).
 
 ## Architecture
 
-The current execution path is intentionally simple:
+### Current execution path
+
+The current runtime is intentionally small. The tree-walk interpreter acts as the first executable definition of language behavior.
 
 ```text
-Source file
-    |
-    v
-  Lexer
-    |
-    v
-  Tokens
-    |
-    v
-  Parser
-    |
-    v
-   AST
-    |
-    v
-Reference interpreter
+  LOQ source
+      |
+      v
+    Lexer
+      |
+      v
+    Tokens
+      |
+      v
+    Parser
+      |
+      v
+     AST
+      |
+      v
+  Reference interpreter
 ```
 
-The planned direction adds a semantic layer and an intermediate representation before execution backends:
+### Intended direction
+
+The longer-term design separates the frontend from execution backends:
 
 ```text
-                 +--> Bytecode VM
-Source -> Frontend -> Semantic model -> IR
-                 +--> Native backend
-                 +--> WebAssembly backend
+                    +------------------+
+                    |    LOQ source    |
+                    +--------+---------+
+                             |
+                    +--------v---------+
+                    |     Frontend     |
+                    | Lexer / Parser   |
+                    +--------+---------+
+                             |
+                    +--------v---------+
+                    | Semantic model   |
+                    |      + IR        |
+                    +---+----------+---+
+                        |          |
+              +---------v--+   +---v-------------+
+              | Bytecode VM|   | Native / WASM   |
+              +------------+   +-----------------+
 ```
 
-The second diagram is a design target; those backends are not implemented yet.
+**Only the lexer, parser, AST, and reference interpreter exist today.** The semantic layer, IR, bytecode VM, and native/WASM backends are design targets, not implemented capabilities.
 
 ## Roadmap
 
+The roadmap is organized around language maturity rather than release dates.
+
 - [x] Rust project foundation
-- [x] Lexer, token model, AST, and parser
+- [x] Lexer and token model
+- [x] AST and expression parser
 - [x] Tree-walk reference interpreter
-- [x] Core values, declarations, assignment, and logical operators
-- [ ] Lexical scopes and control-flow statements
-- [ ] Function declarations and calls
+- [x] Primitive values and variable declarations
+- [x] Assignment and short-circuit boolean operators
+- [ ] Lexical scopes and block statements
+- [ ] Control flow: `if`, `else`, and loops
+- [ ] Function declarations, calls, and returns
 - [ ] Semantic analysis and a documented type model
+- [ ] Intermediate representation
 - [ ] Bytecode format and virtual machine
 - [ ] Standard library and package tooling
 - [ ] Native and WebAssembly targets
 - [ ] Formatter, language server, and debugger
 
-Items are milestones, not release-date promises.
+Completed items describe the current codebase; unchecked items are future work.
 
-## Project principles
+## Project status
 
-- **Explicit semantics.** Language behavior should be documented and testable.
-- **Small foundations.** Add complexity when the core design can support it.
-- **Portable execution.** Keep the language separate from its runtime targets.
-- **Measured engineering.** Benchmark memory and performance instead of making assumptions.
-- **Open development.** Keep implementation decisions and limitations visible.
+LOQ is currently focused on strengthening its language foundation:
+
+1. Keep lexer and parser behavior predictable.
+2. Define scope, control-flow, and function semantics.
+3. Expand runtime tests and error reporting.
+4. Establish the intermediate representation before introducing additional backends.
+
+There are no production-readiness or performance claims at this stage.
+
+## Repository map
+
+```text
+LOQ/
+├── .github/       # CI workflows
+├── docs/          # Language and design documentation
+├── examples/      # Small LOQ programs
+├── src/
+│   ├── ast.rs
+│   ├── interpreter.rs
+│   ├── lexer.rs
+│   ├── parser.rs
+│   └── ...
+├── Cargo.toml
+└── README.md
+```
 
 ## Contributing
 
-LOQ is in an early design and implementation phase. Bug reports, focused issues, and carefully scoped pull requests are welcome.
+Contributions are welcome, especially focused bug reports, tests, documentation improvements, and small implementation changes.
 
-Before proposing a language feature, check the current [syntax guide](docs/SYNTAX.md) and existing [examples](examples/). For substantial changes, open an issue first so the semantics can be discussed before implementation.
+Before opening a pull request:
+
+1. Check whether the behavior is already documented in the [syntax guide](docs/SYNTAX.md).
+2. Keep changes scoped and include tests for new behavior.
+3. Run formatting, linting, and tests locally:
+
+   ```bash
+   cargo fmt --all -- --check
+   cargo clippy --all-targets --all-features -- -D warnings
+   cargo test --all-targets
+   ```
+
+For larger language changes, open an issue first to discuss syntax and semantics before implementation.
 
 ## License
 
-LOQ is released under the [MIT License](LICENSE).
+LOQ is distributed under the [MIT License](LICENSE).
+
+---
+
+<div align="center">
+
+**LOQ is early by design. The foundation comes first.**
+
+</div>
