@@ -209,7 +209,7 @@ impl Interpreter {
                     "<" => Ok(Boolean(ordering == Some(Ordering::Less))),
                     "<=" => Ok(Boolean(matches!(ordering, Some(Ordering::Less | Ordering::Equal)))),
                     ">" => Ok(Boolean(ordering == Some(Ordering::Greater))),
-                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal))),
+                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal)))),
                     _ => Err(error()),
                 }
             }
@@ -227,7 +227,7 @@ impl Interpreter {
                     "<" => Ok(Boolean(ordering == Some(Ordering::Less))),
                     "<=" => Ok(Boolean(matches!(ordering, Some(Ordering::Less | Ordering::Equal)))),
                     ">" => Ok(Boolean(ordering == Some(Ordering::Greater))),
-                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal))),
+                    ">=" => Ok(Boolean(matches!(ordering, Some(Ordering::Greater | Ordering::Equal)))),
                     _ => Err(error()),
                 }
             }
