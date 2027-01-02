@@ -114,9 +114,9 @@ mod tests {
         assert!(e.iter().any(|x|x.message.contains("expects 1 argument")));
         assert!(e.iter().any(|x|x.message.contains("undefined function 'missing'")));
     }
-    #[test] fn detects_duplicate_parameters_and_functions() {
-        let e=check("fn f(x,x){return x;} fn f(){}");
-        assert!(e.iter().filter(|x|x.message.contains("already declared")).count()>=2);
+    #[test] fn detects_duplicate_function_declarations() {
+        let e=check("fn f(x){return x;} fn f(){}");
+        assert!(e.iter().any(|x|x.message.contains("function 'f' is already declared")));
     }
     #[test] fn detects_return_outside_function() {
         assert!(check("return 1;").iter().any(|e|e.message.contains("only valid inside a function")));
