@@ -9,7 +9,7 @@ let answer = 42;
 const language = "LOQ";
 ```
 
-Variables without an initializer receive `null`. A declaration name may only be defined once in the current global environment. `let` and `const` are both immutable in this initial runtime; assignment is not implemented yet.
+Variables without an initializer receive `null`. A declaration name may only be defined once in the current global environment. `let` bindings are mutable; `const` bindings are immutable.
 
 ## Expressions
 
@@ -18,10 +18,13 @@ let result = (2 + 3) * 4;
 let ratio = 3.14;
 let enabled = true;
 let greeting = "hello" + " LOQ";
+let count = 1;
+count = count + 1;
+const fixed = 10;
 result >= 20;
 ```
 
-Logical operators `&&` and `||` require boolean operands and short-circuit from left to right. `&&` binds more tightly than `||`. Unary `!` currently supports booleans, null, numbers, and strings.\n\nExample: `cargo run -- run examples/logic.loq`.\n\nSupported operators: equality (`==`, `!=`), comparisons (`<`, `<=`, `>`, `>=`), arithmetic (`+`, `-`, `*`, `/`, `%`), unary (`!`, `+`, `-`), and grouping (`(...)`).
+Logical operators `&&` and `||` require boolean operands and short-circuit from left to right. `&&` binds more tightly than `||`. Unary `!` currently supports booleans, null, numbers, and strings.\n\nExample: `cargo run -- run examples/logic.loq`.\n\nAssignment (`=`) is right-associative and may target an existing `let` binding only. Assigning to a `const` or undefined name is a runtime error. Assignment expressions evaluate to the assigned value.\n\nSupported operators: equality (`==`, `!=`), comparisons (`<`, `<=`, `>`, `>=`), arithmetic (`+`, `-`, `*`, `/`, `%`), unary (`!`, `+`, `-`), and grouping (`(...)`).
 
 Arithmetic supports integers and floating-point numbers. Integer division returns an integer when evenly divisible and a float otherwise. Division and remainder by zero are runtime errors. String concatenation uses `+`.
 
