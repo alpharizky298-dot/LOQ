@@ -26,7 +26,7 @@ impl Parser {
             let before = self.current;
             if let Some(statement) = self.declaration() { program.statements.push(statement); }
             else { self.synchronize(); }
-            if before == self.current && !self.check(TokenKind::Eof) { self.advance(); }
+            if before == self.current && !self.is_declaration_start() && !self.check(TokenKind::Eof) { self.advance(); }
         }
         (program, self.errors)
     }
@@ -42,7 +42,13 @@ impl Parser {
             let before = self.current;
             if let Some(statement) = self.declaration() { statements.push(statement); }
             else { self.synchronize(); }
-            if before == self.current && !self.check(TokenKind::Eof) { self.advance(); }
+            if before == self.current
+                && !self.is_declaration_start()
+                && !self.check(TokenKind::RightBrace)
+                && !self.check(TokenKind::Eof)
+            {
+                self.advance();
+            }
         }
         self.consume(TokenKind::RightBrace, "expected '}' after block")?;
         Some(Stmt::Block(statements))
@@ -179,11 +185,17 @@ impl Parser {
     fn error(&mut self, message: &str) {
         self.errors.push(ParseError { message: message.into(), line: self.peek().line, column: self.peek().column });
     }
+    fn is_declaration_start(&self) -> bool {
+        matches!(self.peek().kind, TokenKind::Let | TokenKind::Const)
+    }
     fn synchronize(&mut self) {
-        if !self.check(TokenKind::Eof) { self.advance(); }
+        if self.is_declaration_start() || self.check(TokenKind::RightBrace) || self.check(TokenKind::Eof) {
+            return;
+        }
+        self.advance();
         while !self.check(TokenKind::Eof) {
             if self.previous().kind == TokenKind::Semicolon { return; }
-            if matches!(self.peek().kind, TokenKind::Let | TokenKind::Const) { return; }
+            if self.is_declaration_start() || self.check(TokenKind::RightBrace) { return; }
             self.advance();
         }
     }
@@ -252,6 +264,25 @@ mod tests {
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].message, "invalid float literal");
         assert_eq!((errors[0].line, errors[0].column), (1, 1));
+    }
+
+    #[test]
+    fn recovers_at_next_top_level_declaration_after_missing_semicolon() {
+        let (program, errors) = parse("let broken = 1 let kept = 2;");
+        assert!(!errors.is_empty());
+        assert_eq!(program.statements.len(), 1);
+        assert!(matches!(&program.statements[0], Stmt::Variable { name, .. } if name == "kept"));
+    }
+
+    #[test]
+    fn recovers_at_next_block_declaration_after_missing_semicolon() {
+        let (program, errors) = parse("{ let broken = 1 let kept = 2; }");
+        assert!(!errors.is_empty());
+        let [Stmt::Block(statements)] = program.statements.as_slice() else {
+            panic!("expected one recovered block");
+        };
+        assert_eq!(statements.len(), 1);
+        assert!(matches!(&statements[0], Stmt::Variable { name, .. } if name == "kept"));
     }
 
     #[test]
