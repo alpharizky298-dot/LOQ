@@ -42,9 +42,13 @@ struct Binding {
 }
 
 /// Small tree-walk runtime used as LOQ's semantic reference implementation.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Interpreter {
     scopes: Vec<HashMap<String, Binding>>,
+}
+
+impl Default for Interpreter {
+    fn default() -> Self { Self::new() }
 }
 
 impl Interpreter {
@@ -240,6 +244,21 @@ mod tests {
     #[test]
     fn rejects_assignment_to_undefined_variable() {
         assert!(run("missing = 2;").unwrap_err().message.contains("undefined variable"));
+    }
+
+    #[test]
+    fn allows_shadowing_in_nested_scope() {
+        assert_eq!(run("let value = 1; { let value = 2; value; } value;").unwrap(), vec![Value::Integer(2), Value::Integer(1)]);
+    }
+
+    #[test]
+    fn nested_scope_can_update_outer_binding() {
+        assert_eq!(run("let total = 1; { total = total + 4; } total;").unwrap(), vec![Value::Integer(5), Value::Integer(5)]);
+    }
+
+    #[test]
+    fn block_bindings_do_not_escape() {
+        assert!(run("{ let hidden = 7; } hidden;").unwrap_err().message.contains("undefined variable"));
     }
 
     #[test]
