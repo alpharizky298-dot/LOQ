@@ -43,3 +43,19 @@ Identifiers begin with an ASCII letter or underscore and may contain ASCII lette
 ## Current parser/runtime scope
 
 The initial parser accepts variable declarations and expression statements. Functions, control flow, assignment expressions, collections, modules, lexical block scopes, and bytecode execution remain planned features.
+
+
+## Block scopes
+
+Blocks use braces and create a new lexical scope:
+
+```loq
+let value = 10;
+{
+    let value = 20; // shadows the outer binding
+    value;          // 20
+}
+value;              // 10
+```
+
+A block can read and update mutable bindings from an enclosing scope. Declarations inside a block are local to that block and cannot be accessed after it ends. Shadowing an outer binding is allowed; duplicate declarations in the same scope are rejected.
