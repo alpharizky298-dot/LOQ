@@ -186,6 +186,7 @@ impl Interpreter {
                 "-" => a.checked_sub(b).map(Integer).ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
                 "*" => a.checked_mul(b).map(Integer).ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
                 "/" if b == 0 => Err(RuntimeError { message: "division by zero".into() }),
+                "/" if a == i64::MIN && b == -1 => Err(RuntimeError { message: "integer overflow".into() }),
                 "/" if a % b == 0 => a.checked_div(b).map(Integer).ok_or_else(|| RuntimeError { message: "integer overflow".into() }),
                 "/" => Ok(Float(a as f64 / b as f64)),
                 "%" if b == 0 => Err(RuntimeError { message: "remainder by zero".into() }),
@@ -345,6 +346,22 @@ mod tests {
     #[test]
     fn reports_undefined_variables() {
         assert!(run("missing;").unwrap_err().message.contains("undefined variable"));
+    }
+
+    #[test]
+    fn reports_integer_division_overflow() {
+        assert_eq!(
+            run("(-9223372036854775807 - 1) / -1;").unwrap_err().message,
+            "integer overflow"
+        );
+    }
+
+    #[test]
+    fn reports_integer_remainder_overflow() {
+        assert_eq!(
+            run("(-9223372036854775807 - 1) % -1;").unwrap_err().message,
+            "integer overflow"
+        );
     }
 
     #[test]
