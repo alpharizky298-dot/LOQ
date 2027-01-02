@@ -1,0 +1,8 @@
+// LOQ short-circuit boolean logic
+let ready = true;
+let connected = false;
+
+ready && true;
+connected || ready;
+!connected;
+(10 > 4) && (3 <= 3);
