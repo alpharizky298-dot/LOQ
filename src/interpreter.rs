@@ -56,21 +56,29 @@ impl Interpreter {
     pub fn execute(&mut self, program: &Program) -> Result<Vec<Value>, RuntimeError> {
         let mut output = Vec::new();
         for statement in &program.statements {
-            match statement {
-                Stmt::Variable { name, mutable, initializer } => {
-                    if self.globals.contains_key(name) {
-                        return Err(RuntimeError { message: format!("'{name}' is already declared") });
-                    }
-                    let value = match initializer {
-                        Some(expr) => self.evaluate(expr)?,
-                        None => Value::Null,
-                    };
-                    self.globals.insert(name.clone(), Binding { value, mutable: *mutable });
-                }
-                Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
-            }
+            self.execute_statement(statement, &mut output)?;
         }
         Ok(output)
+    }
+
+    fn execute_statement(&mut self, statement: &Stmt, output: &mut Vec<Value>) -> Result<(), RuntimeError> {
+        match statement {
+            Stmt::Variable { name, mutable, initializer } => {
+                if self.scopes.last().unwrap().contains_key(name) {
+                    return Err(RuntimeError { message: format!("'{name}' is already declared in this scope") });
+                }
+                let value = match initializer { Some(expr) => self.evaluate(expr)?, None => Value::Null };
+                self.scopes.last_mut().unwrap().insert(name.clone(), Binding { value, mutable: *mutable });
+            }
+            Stmt::Expression(expr) => output.push(self.evaluate(expr)?),
+            Stmt::Block(statements) => {
+                self.scopes.push(HashMap::new());
+                let result = statements.iter().try_for_each(|statement| self.execute_statement(statement, output));
+                self.scopes.pop();
+                result?;
+            }
+        }
+        Ok(())
     }
 
     fn evaluate(&mut self, expr: &Expr) -> Result<Value, RuntimeError> {
