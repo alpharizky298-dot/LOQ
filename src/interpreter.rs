@@ -292,6 +292,51 @@ mod tests {
     }
 
     #[test]
+    fn compare_integer_float_handles_i64_boundaries() {
+        const I64_UPPER_EXCLUSIVE: f64 = 9_223_372_036_854_775_808.0;
+        const I64_LOWER_INCLUSIVE: f64 = -9_223_372_036_854_775_808.0;
+        const BELOW_UPPER: f64 = 9_223_372_036_854_774_784.0;
+        const ABOVE_LOWER: f64 = -9_223_372_036_854_774_784.0;
+
+        assert_eq!(compare_integer_float(i64::MAX, I64_UPPER_EXCLUSIVE), Some(Ordering::Less));
+        assert_eq!(compare_integer_float(i64::MAX, BELOW_UPPER), Some(Ordering::Greater));
+        assert_eq!(compare_integer_float(i64::MIN, I64_LOWER_INCLUSIVE), Some(Ordering::Equal));
+        assert_eq!(compare_integer_float(i64::MIN, ABOVE_LOWER), Some(Ordering::Less));
+        assert_eq!(compare_integer_float(i64::MAX, f64::INFINITY), Some(Ordering::Less));
+        assert_eq!(compare_integer_float(i64::MIN, f64::NEG_INFINITY), Some(Ordering::Greater));
+    }
+
+    #[test]
+    fn compare_integer_float_handles_nan_and_signed_zero() {
+        assert_eq!(compare_integer_float(0, f64::NAN), None);
+        assert_eq!(compare_integer_float(0, 0.0), Some(Ordering::Equal));
+        assert_eq!(compare_integer_float(0, -0.0), Some(Ordering::Equal));
+        assert_eq!(compare_integer_float(1, -0.0), Some(Ordering::Greater));
+        assert_eq!(compare_integer_float(-1, 0.0), Some(Ordering::Less));
+    }
+
+    #[test]
+    fn compare_integer_float_handles_positive_and_negative_fractions() {
+        assert_eq!(compare_integer_float(2, 2.5), Some(Ordering::Less));
+        assert_eq!(compare_integer_float(3, 2.5), Some(Ordering::Greater));
+        assert_eq!(compare_integer_float(-2, -2.5), Some(Ordering::Greater));
+        assert_eq!(compare_integer_float(-3, -2.5), Some(Ordering::Less));
+        assert_eq!(compare_integer_float(-2, -2.0), Some(Ordering::Equal));
+    }
+
+    #[test]
+    fn mixed_numeric_comparison_handles_i64_edges() {
+        assert_eq!(
+            run("9223372036854775807 < 9223372036854775808.0; -9223372036854775807 - 1 == -9223372036854775808.0;").unwrap(),
+            vec![Value::Boolean(true), Value::Boolean(true)]
+        );
+        assert_eq!(
+            run("9223372036854775808.0 > 9223372036854775807; -9223372036854775808.0 == -9223372036854775807 - 1;").unwrap(),
+            vec![Value::Boolean(true), Value::Boolean(true)]
+        );
+    }
+
+    #[test]
     fn evaluates_strings_and_comparisons() {
         assert_eq!(run("const label = \"LOQ\"; label + \" v1\"; 5 >= 3;").unwrap(),
             vec![Value::String("LOQ v1".into()), Value::Boolean(true)]);
