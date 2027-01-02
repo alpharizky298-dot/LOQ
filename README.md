@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/loq-logo.svg" alt="LOQ programming language and runtime" width="720" />
+<img src="assets/loq-logo.png" alt="LOQ programming language logo" width="576" />
 
 ### A language taking shape.
 
