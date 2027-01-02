@@ -40,9 +40,24 @@ Expression statements print their resulting value. Declarations do not print.
 
 Identifiers begin with an ASCII letter or underscore and may contain ASCII letters, digits, and underscores. Strings use double quotes. Supported escapes are `\\n`, `\\r`, `\\t`, `\\"`, and `\\\\`. Line comments begin with `//`.
 
+## Conditional statements
+
+`if` conditions must evaluate to a boolean. The optional `else` branch runs when the condition is false. Branches may be blocks or single expression statements; declarations should be placed inside a block to keep their scope local.
+
+```loq
+let score = 85;
+if (score >= 60) {
+    "passed";
+} else {
+    "try again";
+}
+```
+
+An `else` associates with the nearest unmatched `if`. An `if` without `else` does nothing when its condition is false.
+
 ## Current parser/runtime scope
 
-The initial parser accepts variable declarations and expression statements. Functions, control flow, assignment expressions, collections, modules, lexical block scopes, and bytecode execution remain planned features.
+The parser accepts variable declarations, expression statements, lexical blocks, and conditional `if`/`else` statements. Loops, functions, collections, modules, semantic analysis, and bytecode execution remain planned features.
 
 
 ## Block scopes
